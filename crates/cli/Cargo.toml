@@ -1,0 +1,16 @@
+[package]
+name = "ow"
+description = "Outerwordy command line: paste, touch, list and sync projects from the terminal or from Claude hooks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ow"
+path = "src/main.rs"
+
+[dependencies]
+ow-core.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+chrono.workspace = true

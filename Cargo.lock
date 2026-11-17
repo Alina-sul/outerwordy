@@ -2469,6 +2469,7 @@ name = "outerwordy-desktop"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "dirs 6.0.0",
  "ow-core",
  "serde",
  "serde_json",

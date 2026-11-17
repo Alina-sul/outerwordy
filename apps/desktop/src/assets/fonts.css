@@ -1,0 +1,84 @@
+@font-face {
+  font-family: "Silkscreen";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/silkscreen-latin-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Silkscreen";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/silkscreen-latin-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("./fonts/chakra-latin-300.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/chakra-latin-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/chakra-latin-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/chakra-latin-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/plexmono-latin-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/plexmono-latin-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Miriam Libre";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/miriam-hebrew-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Miriam Libre";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/miriam-latin-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Miriam Libre";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/miriam-hebrew-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Miriam Libre";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/miriam-latin-700.woff2") format("woff2");
+}

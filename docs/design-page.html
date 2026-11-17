@@ -1,0 +1,644 @@
+<title>Outerwordy Proposal</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Chakra+Petch:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Miriam+Libre:wght@400;700&display=swap">
+<style>
+/* Layout: dark-first, lots of negative space; one column of short prose, three wide "console" frames, details folded behind <details>. */
+:root{
+  --bg:#0A0D20; --surface:#121735; --fg:#E9ECFF; --fg2:#9AA2D6; --fg3:#4B5389;
+  --line:rgba(150,170,255,.13); --line2:rgba(150,170,255,.26);
+  --cyan:#4FE3FF; --green:#5CFFB0; --pink:#FF5FD2; --violet:#A292FF; --amber:#FFD166; --coral:#FF8A6B; --sky:#7FB2FF;
+  --pixel:"Silkscreen",ui-monospace,monospace;
+  --ui:"Chakra Petch","Miriam Libre",-apple-system,system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --m-bg:#0A0D20; --m-surface:#121735; --m-fg:#E9ECFF; --m-fg2:#9AA2D6; --m-fg3:#4B5389;
+  --m-line:rgba(150,170,255,.13); --m-line2:rgba(150,170,255,.26); --m-dim:rgba(150,170,255,.14);
+  --m-cyan:#4FE3FF; --m-green:#5CFFB0; --m-pink:#FF5FD2; --m-violet:#A292FF; --m-amber:#FFD166;
+  --m-sw:#4FE3FF; --m-mu:#FF5FD2; --m-el:#5CFFB0; --m-we:#A292FF; --m-hw:#FFD166; --m-de:#FF8A6B; --m-le:#7FB2FF;
+  --m-scan:rgba(0,0,0,.14);
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#EEF1FB; --surface:#FFFFFF; --fg:#141A3A; --fg2:#525A8A; --fg3:#9AA2CC;
+    --line:rgba(20,26,58,.11); --line2:rgba(20,26,58,.22);
+    --cyan:#0B8FB8; --green:#0E9A68; --pink:#D01A97; --violet:#5B4BD6; --amber:#B07A00; --coral:#D8562F; --sky:#2F62D6;
+    color-scheme:light;
+  }
+  .mock:not([data-mock="dark"]){
+    --m-bg:#EEF1FB; --m-surface:#FFFFFF; --m-fg:#141A3A; --m-fg2:#525A8A; --m-fg3:#9AA2CC;
+    --m-line:rgba(20,26,58,.11); --m-line2:rgba(20,26,58,.22); --m-dim:rgba(20,26,58,.11);
+    --m-cyan:#0B8FB8; --m-green:#0E9A68; --m-pink:#D01A97; --m-violet:#5B4BD6; --m-amber:#B07A00;
+    --m-sw:#0B8FB8; --m-mu:#D01A97; --m-el:#0E9A68; --m-we:#5B4BD6; --m-hw:#B07A00; --m-de:#D8562F; --m-le:#2F62D6;
+    --m-scan:rgba(20,26,58,.03);
+  }
+}
+:root[data-theme="light"]{
+  --bg:#EEF1FB; --surface:#FFFFFF; --fg:#141A3A; --fg2:#525A8A; --fg3:#9AA2CC;
+  --line:rgba(20,26,58,.11); --line2:rgba(20,26,58,.22);
+  --cyan:#0B8FB8; --green:#0E9A68; --pink:#D01A97; --violet:#5B4BD6; --amber:#B07A00; --coral:#D8562F; --sky:#2F62D6;
+  color-scheme:light;
+}
+:root[data-theme="light"] .mock:not([data-mock="dark"]), .mock[data-mock="light"]{
+  --m-bg:#EEF1FB; --m-surface:#FFFFFF; --m-fg:#141A3A; --m-fg2:#525A8A; --m-fg3:#9AA2CC;
+  --m-line:rgba(20,26,58,.11); --m-line2:rgba(20,26,58,.22); --m-dim:rgba(20,26,58,.11);
+  --m-cyan:#0B8FB8; --m-green:#0E9A68; --m-pink:#D01A97; --m-violet:#5B4BD6; --m-amber:#B07A00;
+  --m-sw:#0B8FB8; --m-mu:#D01A97; --m-el:#0E9A68; --m-we:#5B4BD6; --m-hw:#B07A00; --m-de:#D8562F; --m-le:#2F62D6;
+  --m-scan:rgba(20,26,58,.03);
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--ui);font-weight:400;-webkit-font-smoothing:antialiased;
+  padding-block:0 120px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto}
+.prose{max-width:620px}
+h1,h2,h3{text-wrap:balance;margin:0}
+h1{font-family:var(--pixel);font-size:38px;line-height:1;font-weight:400;letter-spacing:.06em}
+h2{font-family:var(--pixel);font-size:12px;font-weight:400;letter-spacing:.14em;margin-top:110px;color:var(--pink);text-transform:uppercase}
+h3{font-size:15px;font-weight:600;margin-top:34px;letter-spacing:.01em}
+p{margin:12px 0}
+p.lead{font-size:19px;font-weight:300;color:var(--fg2);line-height:1.5}
+a{color:var(--cyan)}
+code,kbd{font-family:var(--mono);font-size:.88em}
+kbd{border:1px solid var(--line2);border-bottom-width:2px;border-radius:3px;padding:0 5px;color:var(--fg2)}
+pre{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px 18px;overflow-x:auto;font:12.5px/1.6 var(--mono);color:var(--fg);margin:12px 0}
+pre .k{color:var(--cyan)} pre .s{color:var(--green)} pre .c{color:var(--fg3)} pre .n{color:var(--pink)}
+ul{padding-left:18px;margin:8px 0} li{margin:7px 0} li::marker{color:var(--pink)}
+.muted{color:var(--fg2)}
+.hero{display:grid;grid-template-columns:auto 1fr;gap:36px;align-items:center;padding-top:90px}
+.hero .icon{width:104px;height:104px}
+@media (max-width:760px){.hero{grid-template-columns:1fr}h1{font-size:28px}}
+.sigil{display:inline-block;position:relative;width:calc(var(--px,6px)*8);height:calc(var(--px,6px)*8);flex:none}
+.sigil i{position:absolute;left:0;top:0;width:var(--px,6px);height:var(--px,6px)}
+.sigil::before{content:"";position:absolute;inset:calc(var(--px,6px)*-1);border:1px solid var(--m-line2);border-radius:2px}
+.sigil.bare::before{display:none}
+.sigil::after{content:"";position:absolute;left:calc(var(--px,6px)*-1);bottom:calc(var(--px,6px)*-1);height:2px;width:calc(var(--prog,1)*(100% + var(--px,6px)*2));background:var(--ink,currentColor);border-radius:1px}
+.sigil.bare::after{display:none}
+/* field with rail */
+.field{display:grid;grid-template-columns:132px 1fr;grid-template-rows:1fr auto;padding:0}
+.rail{grid-row:1/3;border-right:1px solid var(--m-line);padding:18px 0 14px;display:flex;flex-direction:column;gap:2px}
+.rail a{display:flex;justify-content:space-between;align-items:center;padding:9px 18px 9px 20px;color:var(--m-fg3);text-decoration:none;font-family:var(--pixel);font-size:9px;letter-spacing:.14em;text-transform:uppercase;border-left:2px solid transparent;cursor:pointer}
+.rail a small{font-family:var(--mono);font-size:11px;letter-spacing:0}
+.rail a.on{color:var(--m-fg);border-left-color:var(--m-pink)}
+.rail .sp{flex:1}
+.rail a.rv i{width:6px;height:6px;background:var(--m-pink);box-shadow:0 0 8px var(--m-pink);border-radius:50%;display:inline-block}
+.stagev{padding:26px 36px 30px;display:grid;gap:26px;align-content:start}
+.stagev .hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.stagev .hd b{font-family:var(--pixel);font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:400}
+.stagev .hd span{font-family:var(--mono);font-size:11px;color:var(--m-fg3)}
+.stagev .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:36px 28px;align-items:start}
+.star{min-width:0}
+.star .hint{max-width:100%}
+.tray{grid-column:2}
+@media (max-width:760px){.field{grid-template-columns:1fr}.rail{grid-row:auto;flex-direction:row;flex-wrap:wrap;border-right:none;border-bottom:1px solid var(--m-line);padding:8px}.rail .sp{display:none}.tray{grid-column:1}}
+
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:28px;margin-top:22px}
+.step{display:grid;gap:8px}
+.step .k{font-family:var(--pixel);font-size:10px;color:var(--cyan);letter-spacing:.1em}
+.step b{font-size:16px;font-weight:600}
+.step p{margin:0;color:var(--fg2);font-size:14px}
+.reveal{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-end;margin-top:16px}
+.reveal figure{margin:0;display:grid;gap:8px;justify-items:center}
+.reveal figcaption{font-family:var(--mono);font-size:11px;color:var(--fg3)}
+details{border-top:1px solid var(--line);padding:14px 0}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:15px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--mono);color:var(--fg3)}
+details[open] summary::after{content:"–"}
+details .in{padding-top:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--pixel);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg3);font-weight:400}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:760px){.twocol{grid-template-columns:1fr}}
+
+/* frame + mock */
+.frame{margin-top:22px}
+.frame-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.seg{display:inline-flex;gap:14px}
+.seg button{all:unset;cursor:pointer;font:500 12px var(--ui);text-transform:uppercase;letter-spacing:.1em;color:var(--fg3);padding:4px 0;border-bottom:1px solid transparent}
+.seg button[aria-pressed="true"]{color:var(--fg);border-bottom-color:var(--pink)}
+.seg button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+.mock{background:var(--m-bg);color:var(--m-fg);border:1px solid var(--m-line2);border-radius:10px;overflow:hidden;font-size:13px;line-height:1.5;position:relative;min-height:560px;
+  background-image:radial-gradient(ellipse at 50% 120%, rgba(79,227,255,.07), transparent 60%)}
+.mock::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg, var(--m-scan) 0 1px, transparent 1px 4px);opacity:.5}
+.top{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;position:relative;z-index:1}
+.top .wm{font-family:var(--pixel);font-size:10px;letter-spacing:.16em;color:var(--m-fg2)}
+.top .right{display:flex;align-items:center;gap:14px}
+.pxav{width:16px;height:16px;display:inline-grid;place-items:center;font:700 7px var(--pixel);color:#0A0D22;border-radius:2px}
+.pxav.a{background:var(--m-cyan)} .pxav.d{background:var(--m-green)}
+.pxav.off{opacity:.3}
+.rvdot{width:7px;height:7px;background:var(--m-pink);box-shadow:0 0 8px var(--m-pink);border-radius:50%}
+.view{position:relative;z-index:1;min-height:512px;display:grid}
+.hidden-view{display:none}
+
+/* FIELD */
+.band{display:flex;align-items:flex-end;gap:0;padding:26px 0}
+.band .lab{font-family:var(--pixel);font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--m-fg3);width:78px;flex:none;padding-bottom:6px}
+.band .items{display:flex;gap:56px;flex-wrap:wrap;align-items:flex-end;flex:1}
+.now{padding:34px 0 44px}
+.now .items{gap:72px}
+.star{display:grid;justify-items:center;gap:14px;position:relative;cursor:default;text-align:center;min-width:120px}
+.star .name{font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+.star .hint{font-size:12.5px;color:var(--m-fg2);max-width:220px;font-weight:300;min-height:0}
+.star .dot{position:absolute;top:-6px;right:calc(50% - var(--px,9px)*4 - 10px);width:6px;height:6px;background:var(--m-green);box-shadow:0 0 8px var(--m-green);animation:blink 1.2s steps(1) infinite}
+@keyframes blink{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.star .dot{animation:none}}
+.star.focus .name{color:var(--m-fg)}
+.star.focus::after{content:"";position:absolute;bottom:-14px;width:18px;height:2px;background:var(--m-pink)}
+.band.wait .star{min-width:90px;gap:7px}
+.band.wait .name{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--m-fg2)}
+.band.wait .hint{font-size:11.5px;color:var(--m-fg3)}
+.band.ideas .star{min-width:70px;gap:6px}
+.band.ideas .name{font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--m-fg3)}
+.tray{display:flex;justify-content:space-between;align-items:center;padding:12px 26px;border-top:1px solid var(--m-line);font-family:var(--mono);font-size:11px;color:var(--m-fg3);gap:14px;flex-wrap:wrap}
+.tray .shelf{display:flex;align-items:center;gap:10px}
+.tray .shelf .sigil{--px:2.5px;opacity:.8}
+.tray .keys{display:flex;gap:18px}
+.tray kbd{border:none;padding:0;color:var(--m-fg2)}
+
+/* OPEN */
+.open{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;padding:14px 40px 36px}
+@media (max-width:760px){.open{grid-template-columns:1fr;padding:14px 20px 28px}}
+.back{font-family:var(--mono);font-size:11px;color:var(--m-fg3);padding:0 40px}
+.open .lead{display:grid;gap:18px;align-content:start}
+.open .ttl{display:flex;align-items:center;gap:18px}
+.open h5{margin:0;font-size:22px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+.open .sub{font-family:var(--mono);font-size:11px;color:var(--m-fg3);display:flex;gap:12px;flex-wrap:wrap}
+.open .nextbig{font-size:19px;font-weight:300;line-height:1.4;color:var(--m-fg);max-width:34ch}
+.open .nextbig em{display:block;font-style:normal;font-family:var(--pixel);font-size:8.5px;letter-spacing:.14em;color:var(--m-pink);margin-bottom:8px}
+.btn{display:inline-flex;align-items:center;gap:12px;background:var(--m-cyan);color:#0A0D22;border-radius:3px;padding:10px 14px;font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.08em;text-decoration:none;width:max-content}
+.btn kbd{border:none;background:rgba(10,13,34,.16);color:#0A0D22;font-size:10.5px;padding:0 5px;border-radius:2px}
+.btn.ghost{background:transparent;color:var(--m-fg2);border:1px solid var(--m-line2)}
+.stage{display:inline-flex;gap:16px;font-size:11.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--m-fg3)}
+.stage span.on{color:var(--m-fg);border-bottom:1px solid var(--m-pink)}
+.drawers{display:grid;align-content:start}
+.dr{border-top:1px solid var(--m-line);padding:13px 0}
+.dr:last-child{border-bottom:1px solid var(--m-line)}
+.dr .h{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:500}
+.dr .h small{font-family:var(--mono);font-size:11px;color:var(--m-fg3);font-weight:400}
+.dr .h small b{color:var(--m-green);font-weight:500}
+.dr .body{display:grid;gap:8px;padding-top:12px}
+.bar{display:flex;gap:3px}
+.bar i{flex:1;height:5px;background:var(--m-dim)}
+.bar i.on{background:var(--ink,var(--m-cyan))}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:5px 0}
+.row .st{width:10px;height:10px;border:1.5px solid var(--m-fg3);flex:none;margin-top:4px}
+.row .st.done{background:var(--m-green);border-color:var(--m-green)}
+.row .l{flex:1;display:flex;gap:10px;min-width:0;color:var(--m-fg2)}
+.row .r{color:var(--m-fg3);font-family:var(--mono);font-size:11px;flex:none}
+.sess{display:grid;gap:2px;font-size:12px;padding:6px 0 6px 10px;border-left:1px solid var(--m-fg3)}
+.sess.run{border-left-color:var(--m-green)}
+.sess .p{font-family:var(--mono);font-size:10.5px;color:var(--m-fg3)}
+.sess .m{color:var(--m-fg2)}
+
+/* REVIEW */
+.review{display:grid;place-items:center;padding:40px 26px}
+.qcard{max-width:460px;display:grid;gap:18px;text-align:center;justify-items:center}
+.qcard .cnt{font-family:var(--mono);font-size:11px;color:var(--m-fg3)}
+.qcard .q{font-size:18px;font-weight:300;line-height:1.45}
+.qcard .q b{font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+.qcard .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.qcard .acts span{font-size:12px;padding:7px 12px;border:1px solid var(--m-line2);border-radius:3px;text-transform:uppercase;letter-spacing:.08em;color:var(--m-fg2)}
+.qcard .acts span.p{border-color:var(--m-pink);color:var(--m-fg)}
+.qcard .acts kbd{border:none;padding:0 0 0 8px;color:var(--m-fg3);font-size:10.5px}
+
+/* PASTE */
+.sheet{margin:0 auto;max-width:720px;width:100%;padding:14px 26px 30px;display:grid;gap:14px}
+.sheet .h{font-family:var(--pixel);font-size:8.5px;letter-spacing:.14em;color:var(--m-fg3);text-transform:uppercase}
+.sheet .in{background:var(--m-surface);border:1px solid var(--m-line2);border-radius:4px;padding:14px;font:11.5px/1.55 var(--mono);color:var(--m-fg2);white-space:pre;overflow:auto;min-height:150px}
+.diff{display:grid;gap:4px}
+.diff .ln{display:grid;grid-template-columns:90px 1fr;gap:10px;font-size:12.5px;padding:6px 0;border-bottom:1px solid var(--m-line)}
+.diff .ln span:first-child{color:var(--m-fg3);font-family:var(--mono);font-size:11px}
+.diff ins{text-decoration:none;color:var(--m-green)} .diff del{color:var(--m-fg3)}
+
+/* LIST */
+.list{padding:10px 26px 30px}
+.list table{font-size:12.5px;margin:0}
+.list th{color:var(--m-fg3)}
+.list td{border-color:var(--m-line);color:var(--m-fg2);padding:9px 10px}
+.list td.n{color:var(--m-fg);font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:11.5px}
+.list td .sigil{--px:2.5px;vertical-align:middle;margin-right:8px}
+.list td.st{text-transform:uppercase;letter-spacing:.08em;font-size:10.5px}
+
+/* popover explanations */
+[data-tip]{position:relative}
+[data-tip]::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);background:var(--m-fg);color:var(--m-bg);font:300 12px/1.45 var(--ui);letter-spacing:0;text-transform:none;padding:8px 11px;border-radius:3px;width:max-content;max-width:230px;text-align:left;white-space:normal;opacity:0;pointer-events:none;transition:opacity .12s;z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+[data-tip]::before{content:"";position:absolute;left:50%;bottom:calc(100% + 5px);transform:translateX(-50%);border:5px solid transparent;border-top-color:var(--m-fg);border-bottom:0;opacity:0;transition:opacity .12s;z-index:5}
+[data-tip]:hover::after,[data-tip]:hover::before,[data-tip].show::after,[data-tip].show::before,[data-tip]:focus-visible::after{opacity:1}
+.gloss{display:grid;grid-template-columns:110px 1fr;gap:10px 18px;margin-top:16px;font-size:14px}
+.gloss b{font-family:var(--pixel);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);padding-top:4px}
+.gloss span{color:var(--fg2)}
+.species{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:22px;margin-top:18px}
+.species figure{margin:0;display:grid;gap:12px;justify-items:center;text-align:center}
+.species figcaption{font-size:12.5px;color:var(--fg2)}
+.species figcaption b{display:block;font-family:var(--pixel);font-size:9px;letter-spacing:.14em;color:var(--fg);text-transform:uppercase;margin-bottom:3px}
+.rtl-note{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:16px}
+@media (max-width:760px){.rtl-note{grid-template-columns:1fr}}
+.rtl-note .mock{min-height:0;padding:22px 24px;font-family:var(--ui)}
+.rtl-note .mock .nextbig{font-size:16px}
+.bidi{unicode-bidi:plaintext}
+</style>
+
+<div class="wrap">
+<header class="hero">
+  <svg class="icon" viewBox="0 0 120 120" aria-label="Outerwordy app icon">
+    <defs><linearGradient id="bgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1A2252"/><stop offset="1" stop-color="#090C1F"/></linearGradient></defs>
+    <rect x="2" y="2" width="116" height="116" rx="24" fill="url(#bgG)"/>
+    <g shape-rendering="crispEdges">
+      <g fill="#4FE3FF"><rect x="52" y="36" width="16" height="8"/><rect x="44" y="44" width="8" height="8"/><rect x="68" y="44" width="8" height="8"/><rect x="36" y="52" width="8" height="16"/><rect x="76" y="52" width="8" height="16"/><rect x="44" y="68" width="8" height="8"/><rect x="68" y="68" width="8" height="8"/><rect x="52" y="76" width="16" height="8"/></g>
+      <g fill="#FF5FD2"><rect x="20" y="60" width="8" height="8"/><rect x="92" y="60" width="8" height="8"/></g>
+      <g fill="#FF5FD2" fill-opacity=".45"><rect x="28" y="64" width="8" height="8"/><rect x="84" y="56" width="8" height="8"/></g>
+      <rect x="56" y="56" width="8" height="8" fill="#5CFFB0"/>
+    </g>
+    <rect x="2" y="2" width="116" height="116" rx="24" fill="none" stroke="#4FE3FF" stroke-opacity=".3"/>
+  </svg>
+  <div>
+    <h1>OUTERWORDY</h1>
+    <p class="lead">A quiet field of small pictures. Each one is a project you two are building. You stand in front of one at a time, see the next move, and step into the terminal. Nothing else is on screen until you reach for it.</p>
+  </div>
+</header>
+
+<section class="prose">
+<h2>The idea in three layers</h2>
+<p>Most project tools show everything, then let you filter. Outerwordy shows almost nothing, then lets you pull. Three layers, each one tap deeper, each one quieter than a normal app.</p>
+<div class="steps">
+  <div class="step"><span class="k">01 · FIELD</span><b>One stage per screen</b><p>A thin rail on the left: now, blocked, ideas, shelf. Pick one and the whole screen belongs to its creatures, each with its name and one line. Now and Ideas sort themselves from your Claude sessions; you only ever set blocked and shelf.</p></div>
+  <div class="step"><span class="k">02 · OPEN</span><b>One project, one page</b><p>The field slides away. Big sigil, title, the next step in large light type, one button to the terminal. Everything else sits in closed drawers on the right.</p></div>
+  <div class="step"><span class="k">03 · DRAWERS</span><b>Detail when you ask</b><p>Plan, sessions, log, questions, links. Each is a line with a count until you open it. One drawer at a time.</p></div>
+</div>
+<p style="margin-top:28px">Three more surfaces live off the field and never compete with it: a review that asks one question at a time, a paste sheet that drops from the top, and a plain list with <kbd>⌘L</kbd> for when you want everything in one table. <kbd>⌘1</kbd> to <kbd>⌘4</kbd> jump between stages.</p>
+</section>
+
+<section>
+<h2>Screens</h2>
+<p class="prose muted">Click the rail to switch stage, click a creature in Now to open it. Use the theme switch to see both modes. Example data is your current projects.</p>
+<div class="frame">
+  <div class="frame-bar">
+    <div class="seg" role="tablist" aria-label="View">
+      <button aria-pressed="true" data-view="field">Field</button>
+      <button aria-pressed="false" data-view="open">Open</button>
+      <button aria-pressed="false" data-view="review">Review</button>
+      <button aria-pressed="false" data-view="paste">Paste</button>
+      <button aria-pressed="false" data-view="list">List</button>
+    </div>
+    <div class="seg" aria-label="Theme">
+      <button aria-pressed="true" data-mock="">Auto</button>
+      <button aria-pressed="false" data-mock="dark">Dark</button>
+      <button aria-pressed="false" data-mock="light">Light</button>
+    </div>
+  </div>
+
+  <div class="mock" id="mock">
+    <div class="top"><span class="wm">OUTERWORDY</span><span class="right"><span class="rvdot" title="review has items"></span><span class="pxav a">A</span><span class="pxav d">D</span></span></div>
+
+    <!-- FIELD -->
+    <div class="view" id="view-field">
+      <div class="field">
+        <nav class="rail">
+          <a class="on" data-stage="now">now <small>4</small></a>
+          <a data-stage="waiting">blocked <small>5</small></a>
+          <a data-stage="ideas">ideas <small>11</small></a>
+          <a data-stage="shelf">shelf <small>5</small></a>
+          <span class="sp"></span>
+          <a class="rv" data-stage="review" data-view="review">review <i></i></a>
+        </nav>
+
+        <div class="stagev" data-panel="now">
+          <div class="hd"><b>now</b><span>a Claude session or a touch in the last 7 days · four is a lot</span></div>
+          <div class="items">
+            <div class="star focus" data-open="open" style="--ink:var(--m-sw)"><span class="dot"></span><span class="sigil" data-seed="partgeist" data-domain="software" data-color="var(--m-sw)" data-progress="0.58" style="--px:9px"></span><span class="name">Partgeist</span><span class="hint">Make used_for optional for simple items</span></div>
+            <div class="star" data-open="open" style="--ink:var(--m-sw)"><span class="sigil" data-seed="claude-infra" data-domain="software" data-color="var(--m-sw)" data-progress="0.8" style="--px:9px"></span><span class="name">claude-infra</span><span class="hint">Decide: drop cache dir or keep for CI</span></div>
+            <div class="star" data-open="open" style="--ink:var(--m-mu)"><span class="sigil" data-seed="dorcula" data-domain="music" data-color="var(--m-mu)" data-progress="0.92" style="--px:9px"></span><span class="name">Dorcula</span><span class="hint">Flash the .bin and record first kit</span></div>
+            <div class="star" data-open="open" style="--ink:var(--m-de)"><span class="sigil" data-seed="outerwordy" data-domain="design" data-color="var(--m-de)" data-progress="0.08" style="--px:9px"></span><span class="name">Outerwordy</span><span class="hint">Lock the species and the rail, then /start-project</span></div>
+          </div>
+        </div>
+
+        <div class="stagev hidden-view" data-panel="waiting">
+          <div class="hd"><b>blocked</b><span>waiting on something outside the code · clears itself when you work</span></div>
+          <div class="items">
+            <div class="star" style="--ink:var(--m-mu)"><span class="sigil" data-seed="synth-lab" data-domain="music" data-color="var(--m-mu)" data-progress="0.5" style="--px:9px"></span><span class="name">SYNTH LAB</span><span class="hint">on: test inside Live · 23d</span></div>
+            <div class="star" style="--ink:var(--m-we)"><span class="sigil" data-seed="erel-image-perf" data-domain="web" data-color="var(--m-we)" data-progress="0.3" style="--px:9px"></span><span class="name">Erel image perf</span><span class="hint">on: Alina's go · 19d</span></div>
+            <div class="star" style="--ink:var(--m-el)"><span class="sigil" data-seed="cv-expander" data-domain="electronics" data-color="var(--m-el)" data-progress="0.2" style="--px:9px"></span><span class="name">CV expander</span><span class="hint">on: parts order · 5d</span></div>
+            <div class="star" style="--ink:var(--m-hw)"><span class="sigil" data-seed="desk-rebuild" data-domain="hardware" data-color="var(--m-hw)" data-progress="0.35" style="--px:9px"></span><span class="name">Desk rebuild</span><span class="hint">on: plywood delivery · 9d</span></div>
+            <div class="star" style="--ink:var(--m-le)"><span class="sigil" data-seed="rust-audio-course" data-domain="learning" data-color="var(--m-le)" data-progress="0.6" style="--px:9px"></span><span class="name">Rust audio course</span><span class="hint">on: module 4 release · 12d</span></div>
+          </div>
+        </div>
+
+        <div class="stagev hidden-view" data-panel="ideas">
+          <div class="hd"><b>ideas</b><span>not started, or resting · work on one and it moves up by itself</span></div>
+          <div class="items">
+            <div class="star" style="--ink:var(--m-sw)"><span class="sigil" data-seed="cymatik" data-domain="software" data-color="var(--m-sw)" data-progress="0" style="--px:9px"></span><span class="name">cymatik</span><span class="hint">Native Rust synth and visualizer</span></div>
+            <div class="star" style="--ink:var(--m-el)"><span class="sigil" data-seed="eurorack-case" data-domain="electronics" data-color="var(--m-el)" data-progress="0" style="--px:9px"></span><span class="name">Eurorack case</span><span class="hint">Powered 104hp case, wood sides</span></div>
+            <div class="star" style="--ink:var(--m-mu)"><span class="sigil" data-seed="rytm-curator" data-domain="music" data-color="var(--m-mu)" data-progress="0" style="--px:9px"></span><span class="name">Rytm curator</span><span class="hint">Tag and audition samples by kit</span></div>
+            <div class="star" style="--ink:var(--m-hw)"><span class="sigil" data-seed="cable-tray" data-domain="hardware" data-color="var(--m-hw)" data-progress="0" style="--px:9px"></span><span class="name">Cable tray</span><span class="hint">Under-desk tray, 3D printed clips</span></div>
+            <div class="star" style="--ink:var(--m-we)"><span class="sigil" data-seed="erel-stories" data-domain="web" data-color="var(--m-we)" data-progress="0" style="--px:9px"></span><span class="name">Erel stories</span><span class="hint">Provenance page per antique, photos and voice</span></div>
+            <div class="star" style="--ink:var(--m-de)"><span class="sigil" data-seed="deluge-skins" data-domain="design" data-color="var(--m-de)" data-progress="0" style="--px:9px"></span><span class="name">Deluge skins</span><span class="hint">Pixel-art OLED themes for the Deluge</span></div>
+            <div class="star" style="--ink:var(--m-le)"><span class="sigil" data-seed="kicad-deep-dive" data-domain="learning" data-color="var(--m-le)" data-progress="0" style="--px:9px"></span><span class="name">KiCad deep dive</span><span class="hint">Four-layer boards and impedance control</span></div>
+            <div class="star" style="--ink:var(--m-el)"><span class="sigil" data-seed="midi-footswitch" data-domain="electronics" data-color="var(--m-el)" data-progress="0" style="--px:9px"></span><span class="name">MIDI footswitch</span><span class="hint">Three-button USB-C pedal for Live</span></div>
+            <div class="star" style="--ink:var(--m-mu)"><span class="sigil" data-seed="tape-loops" data-domain="music" data-color="var(--m-mu)" data-progress="0" style="--px:9px"></span><span class="name">Tape loops</span><span class="hint">Cassette loop station with pitch CV</span></div>
+            <div class="star" style="--ink:var(--m-we)"><span class="sigil" data-seed="gna-token" data-domain="web" data-color="var(--m-we)" data-progress="0.4" style="--px:9px"></span><span class="name">GNA token</span><span class="hint">rested since Mar 2026</span></div>
+            <div class="star" style="--ink:var(--m-hw)"><span class="sigil" data-seed="analog-rytm-rack" data-domain="hardware" data-color="var(--m-hw)" data-progress="0.25" style="--px:9px"></span><span class="name">Rytm rack mount</span><span class="hint">rested since Jul 2026</span></div>
+          </div>
+        </div>
+
+        <div class="stagev hidden-view" data-panel="shelf">
+          <div class="hd"><b>shelf</b><span>shipped</span></div>
+          <div class="items">
+            <div class="star" style="--ink:var(--m-sw)"><span class="sigil" data-seed="kitsmith" data-domain="software" data-color="var(--m-sw)" data-progress="1" style="--px:9px"></span><span class="name">kitsmith</span><span class="hint">Sep 2026</span></div>
+            <div class="star" style="--ink:var(--m-we)"><span class="sigil" data-seed="erel-outage" data-domain="web" data-color="var(--m-we)" data-progress="1" style="--px:9px"></span><span class="name">Erel outage fix</span><span class="hint">Oct 2026</span></div>
+            <div class="star" style="--ink:var(--m-le)"><span class="sigil" data-seed="shift-cipher" data-domain="learning" data-color="var(--m-le)" data-progress="1" style="--px:9px"></span><span class="name">Shift cipher tool</span><span class="hint">Oct 2025</span></div>
+            <div class="star" style="--ink:var(--m-le)"><span class="sigil" data-seed="seedlabs-rsa" data-domain="learning" data-color="var(--m-le)" data-progress="1" style="--px:9px"></span><span class="name">RSA lab</span><span class="hint">May 2023</span></div>
+            <div class="star" style="--ink:var(--m-mu)"><span class="sigil" data-seed="lc-xl3-script" data-domain="music" data-color="var(--m-mu)" data-progress="1" style="--px:9px"></span><span class="name">LCXL3 remote script</span><span class="hint">Aug 2026</span></div>
+          </div>
+        </div>
+
+        <div class="tray">
+          <div class="keys"><span><kbd>⌘V</kbd> paste</span><span><kbd>⌘K</kbd> jump</span><span><kbd>⌘L</kbd> list</span><span><kbd>⌘1–4</kbd> stage</span><span><kbd>?</kbd> explain</span></div>
+          <div class="shelf"><span class="pxav a">A</span> <span class="pxav d">D</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPEN -->
+    <div class="view hidden-view" id="view-open">
+      <div class="back">← field</div>
+      <div class="open" style="--ink:var(--m-sw)">
+        <div class="lead">
+          <div class="ttl"><span class="sigil" data-seed="partgeist" data-domain="software" data-color="var(--m-sw)" data-progress="0.58" style="--px:11px"></span>
+            <div><h5>Partgeist</h5><div class="sub"><span>software</span><span>alina · dor</span><span>~/private-projects/partgeist</span></div></div>
+          </div>
+          <div class="stage"><span class="on" data-tip="Automatic: a Claude session or a touch in the last 7 days, or pinned.">now</span><span data-tip="You set this: waiting on something outside the code. Clears itself the moment you work on it.">blocked</span><span data-tip="Automatic: everything not shipped that went quiet. Fresh ideas and paused work alike.">ideas</span><span data-tip="You set this: shipped. Full creature, kept forever.">shelf</span></div>
+          <div class="nextbig"><em>NEXT</em>Make <code>used_for</code> optional for simple items, then re-run the catalogue import on the resistor drawer.</div>
+          <a class="btn" href="#open">Continue in terminal <kbd>⌘↩</kbd></a>
+          <div class="sub"><span style="color:var(--m-green)">● live</span><span>a81f…2c</span><span>12m ago</span></div>
+        </div>
+        <div class="drawers">
+          <div class="dr"><div class="h">Plan <small>7 / 12 · milestone 2</small></div>
+            <div class="body">
+              <div class="bar"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="row"><span class="l"><span class="st done"></span>Tauri shell boots the CLI backend</span><span class="r">#9</span></div>
+              <div class="row"><span class="l"><span class="st"></span>Optional used_for on simple items</span><span class="r">#12</span></div>
+              <div class="row"><span class="l"><span class="st"></span>Local sketch pane</span><span class="r">#13</span></div>
+            </div>
+          </div>
+          <div class="dr"><div class="h">Sessions <small><b>1 live</b> · 4</small></div></div>
+          <div class="dr"><div class="h">Questions <small>1</small></div></div>
+          <div class="dr"><div class="h">Log <small>3</small></div></div>
+          <div class="dr"><div class="h">Links <small>2</small></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REVIEW -->
+    <div class="view hidden-view" id="view-review">
+      <div class="review">
+        <div class="qcard" style="--ink:var(--m-mu);padding-top:70px">
+          <span class="sigil" data-seed="synth-lab" data-domain="music" data-color="var(--m-mu)" data-progress="0.5" style="--px:7px"></span>
+          <div class="cnt">1 of 2</div>
+          <div class="q"><b>SYNTH LAB</b> has been blocked on "test inside Live" for 23 days.</div>
+          <div class="acts"><span class="p" data-tip="Keep it blocked. The counter resets and it asks again in two weeks.">Still waiting<kbd>1</kbd></span><span class="show" data-tip="Clears the block and marks work now. It comes back to Now.">It happened<kbd>2</kbd></span><span data-tip="Clears the block without starting work. It rests in Ideas until you touch it.">Let it go<kbd>3</kbd></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PASTE -->
+    <div class="view hidden-view" id="view-paste">
+      <div class="sheet">
+        <div class="h">paste from chatgpt or claude</div>
+<div class="in">{ "schema": "outerwordy/v1", "op": "upsert",
+  "project": { "id": "partgeist", "stage": "now",
+    "next": "Make used_for optional for simple items",
+    "questions": ["Sketch pane: native canvas or web?"],
+    "decisions": [{ "date": "2026-11-16", "text": "Simple items skip used_for", "by": "chatgpt" }] } }</div>
+        <div class="diff">
+          <div class="ln"><span>next</span><span><del>Wire the CLI into Tauri</del> → <ins>Make used_for optional for simple items</ins></span></div>
+          <div class="ln"><span>questions</span><span><ins>+ Sketch pane: native canvas or web?</ins></span></div>
+          <div class="ln"><span>decisions</span><span><ins>+ Nov 16 · Simple items skip used_for</ins></span></div>
+        </div>
+        <div style="display:flex;gap:10px"><span class="btn">Apply <kbd>↩</kbd></span><span class="btn ghost">Discard <kbd>esc</kbd></span></div>
+      </div>
+    </div>
+
+    <!-- LIST -->
+    <div class="view hidden-view" id="view-list">
+      <div class="list">
+        <table>
+          <tr><th>project</th><th>stage</th><th>next</th><th>who</th><th>touched</th></tr>
+          <tr><td class="n"><span class="sigil" data-seed="partgeist" data-domain="software" data-color="var(--m-sw)" data-progress="0.58" style="--ink:var(--m-sw)"></span>Partgeist</td><td class="st">now</td><td>Make used_for optional for simple items</td><td>A · D</td><td>12m</td></tr>
+          <tr><td class="n"><span class="sigil" data-seed="claude-infra" data-domain="software" data-color="var(--m-sw)" data-progress="0.8" style="--ink:var(--m-sw)"></span>claude-infra</td><td class="st">now</td><td>Decide: drop cache dir or keep for CI</td><td>A · D</td><td>2d</td></tr>
+          <tr><td class="n"><span class="sigil" data-seed="dorcula" data-domain="music" data-color="var(--m-mu)" data-progress="0.92" style="--ink:var(--m-mu)"></span>Dorcula</td><td class="st">now</td><td>Flash the .bin and record first kit</td><td>D · A</td><td>3d</td></tr>
+          <tr><td class="n"><span class="sigil" data-seed="synth-lab" data-domain="music" data-color="var(--m-mu)" data-progress="0.5" style="--ink:var(--m-mu)"></span>SYNTH LAB</td><td class="st">waiting</td><td>Run inside Live, confirm LED feedback</td><td>A</td><td>23d</td></tr>
+          <tr><td class="n"><span class="sigil" data-seed="erel-image-perf" data-domain="web" data-color="var(--m-we)" data-progress="0.3" style="--ink:var(--m-we)"></span>Erel image perf</td><td class="st">waiting</td><td>Upload-time WebP variants served from GCS</td><td>A</td><td>19d</td></tr>
+          <tr><td class="n"><span class="sigil" data-seed="cv-expander" data-domain="electronics" data-color="var(--m-el)" data-progress="0.2" style="--ink:var(--m-el)"></span>CV expander</td><td class="st">waiting</td><td>Order DAC and op-amps</td><td>D</td><td>5d</td></tr>
+          <tr><td class="n"><span class="sigil" data-seed="outerwordy" data-domain="design" data-color="var(--m-de)" data-progress="0.08" style="--ink:var(--m-de)"></span>Outerwordy</td><td class="st">now</td><td>Lock the species and the rail</td><td>A · D</td><td>1h</td></tr>
+          <tr><td class="n"><span class="sigil" data-seed="rust-audio-course" data-domain="learning" data-color="var(--m-le)" data-progress="0.6" style="--ink:var(--m-le)"></span>Rust audio course</td><td class="st">waiting</td><td>Module 4</td><td>A</td><td>12d</td></tr>
+          <tr><td class="n"><span class="sigil" data-seed="cymatik" data-domain="software" data-color="var(--m-sw)" data-progress="0.05" style="--ink:var(--m-sw)"></span>cymatik</td><td class="st">idea</td><td>—</td><td>A</td><td>31d</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="prose">
+<h2>The quiet mechanics</h2>
+<p>Nothing on screen says game. The pull comes from things you notice only by using it.</p>
+<ul>
+  <li><b>The hidden creature.</b> Each project gets an 8×8 sprite grown from its id. It reveals one pixel block per closed issue, body first. The eyes come last, so a project only looks back at you once it ships. Ideas start as a faint outline of blocks, which is a promise, not a fog.</li>
+  <li><b>The frame tells you where it stands.</b> The thin box around each creature is also its progress: the bottom edge fills from left to right as issues close. Ideas have an empty edge, shelf creatures a full one. No bar, no number, but you can read it from across the room.</li>
+  <li><b>The species tells you what it is.</b> The domain decides the creature's body plan, and the colour repeats it: software grows invaders in cyan, music grows round blobs in pink, electronics grows bugs with many legs in green, web grows jellies with tentacles in violet, hardware grows square bots in amber, design grows ghosts in coral, learning grows owls in sky. Seven hues from one neon family, so a full screen of creatures still reads as one world.</li>
+  <li><b>One live dot.</b> A project with a Claude session running right now gets a single blinking green pixel. Same pixel in the menu bar. It is the only animation.</li>
+  <li><b>Every word explains itself.</b> Stage names, review answers and shortcuts carry a one-line popover on hover, in the current language. On first run each label shows its popover once as you pass it, and <kbd>?</kbd> shows them all at any time. No manual, no onboarding screens.</li>
+  <li><b>Review as a conversation.</b> Once a week a pink dot appears top right. Open it and it asks one question at a time, answered with 1, 2 or 3. Usually two questions. Then it goes away.</li>
+</ul>
+<h3>The seven species</h3>
+<div class="species">
+  <figure><span class="sigil bare" data-seed="partgeist" data-domain="software" data-color="var(--cyan)" style="--px:7px"></span><figcaption><b>software</b>invader, cyan</figcaption></figure>
+  <figure><span class="sigil bare" data-seed="dorcula" data-domain="music" data-color="var(--pink)" style="--px:7px"></span><figcaption><b>music</b>blob, pink</figcaption></figure>
+  <figure><span class="sigil bare" data-seed="cv-expander" data-domain="electronics" data-color="var(--green)" style="--px:7px"></span><figcaption><b>electronics</b>bug, green</figcaption></figure>
+  <figure><span class="sigil bare" data-seed="erel-image-perf" data-domain="web" data-color="var(--violet)" style="--px:7px"></span><figcaption><b>web</b>jelly, violet</figcaption></figure>
+  <figure><span class="sigil bare" data-seed="cable-tray" data-domain="hardware" data-color="var(--amber)" style="--px:7px"></span><figcaption><b>hardware</b>bot, amber</figcaption></figure>
+  <figure><span class="sigil bare" data-seed="outerwordy" data-domain="design" data-color="var(--coral)" style="--px:7px"></span><figcaption><b>design</b>ghost, coral</figcaption></figure>
+  <figure><span class="sigil bare" data-seed="kicad-deep-dive" data-domain="learning" data-color="var(--sky)" style="--px:7px"></span><figcaption><b>learning</b>owl, sky</figcaption></figure>
+</div>
+
+<h3>The four words, two of them automatic</h3>
+<div class="gloss">
+  <b>now</b><span>Automatic. A Claude session in the project folder or a touch in the last 7 days, or pinned. Four is a lot. Goes quiet, drifts out by itself.</span>
+  <b>blocked</b><span>You set this, with one line: waiting on a part, a decision, a test on real hardware. Review asks after two quiet weeks whether it happened. Clears itself the moment you work on it.</span>
+  <b>ideas</b><span>Automatic. Everything not shipped that is not moving: a fresh idea and a project you paused look the same here, except the frame edge shows how far the paused one got. Nothing to curate.</span>
+  <b>shelf</b><span>You set this: shipped. The creature is complete and stays here. Dropped projects are archived instead and vanish from every screen.</span>
+</div>
+<div class="reveal">
+  <figure><span class="sigil" data-seed="partgeist" data-domain="software" data-color="var(--cyan)" data-progress="0.08" style="--px:7px;--ink:var(--cyan)"></span><figcaption>1 / 12</figcaption></figure>
+  <figure><span class="sigil" data-seed="partgeist" data-domain="software" data-color="var(--cyan)" data-progress="0.33" style="--px:7px;--ink:var(--cyan)"></span><figcaption>4 / 12</figcaption></figure>
+  <figure><span class="sigil" data-seed="partgeist" data-domain="software" data-color="var(--cyan)" data-progress="0.58" style="--px:7px;--ink:var(--cyan)"></span><figcaption>7 / 12</figcaption></figure>
+  <figure><span class="sigil" data-seed="partgeist" data-domain="software" data-color="var(--cyan)" data-progress="0.83" style="--px:7px;--ink:var(--cyan)"></span><figcaption>10 / 12</figcaption></figure>
+  <figure><span class="sigil" data-seed="partgeist" data-domain="software" data-color="var(--cyan)" data-progress="1" style="--px:7px;--ink:var(--cyan)"></span><figcaption>shelf</figcaption></figure>
+</div>
+</section>
+
+<section class="prose">
+<h2>Hebrew, same as Partgeist</h2>
+<p>One setting, <code>en</code> or <code>he</code>, drives UI strings, direction and the language the assistants write in. Dictionaries with identical keys, checked in CI. Logical CSS only, so the bands keep their shape and the Open page mirrors: drawers on the left, sigil and next step on the right. Your own text (titles, next steps, questions) stays in whatever language you typed it and renders with auto direction. Ids, slugs, paths and dates stay English. Hebrew glyphs come from Miriam Libre; the pixel font is only ever used for Latin labels, and the sigils, dots and bars are language-free, which is why this visual language suits a bilingual app.</p>
+<div class="rtl-note">
+  <div class="mock"><div class="nextbig"><em style="font-family:var(--pixel);font-size:8.5px;letter-spacing:.14em;color:var(--m-pink);display:block;margin-bottom:8px">NEXT</em>Make used_for optional for simple items</div></div>
+  <div class="mock" dir="rtl"><div class="nextbig"><em style="font-family:var(--pixel);font-size:8.5px;letter-spacing:.14em;color:var(--m-pink);display:block;margin-bottom:8px">הבא</em><span class="bidi" dir="auto">להפוך את used_for לאופציונלי בפריטים פשוטים</span></div></div>
+</div>
+</section>
+
+<section class="prose">
+<h2>Under the hood</h2>
+<p class="muted">Unchanged from the earlier drafts. Open what you need.</p>
+
+<details><summary>How Claude Code is linked</summary><div class="in">
+<ul>
+  <li>Sessions are read from <code>~/.claude/projects/</code>, matched to each project's <code>localPath</code>. A running <code>claude</code> process with that working directory is the live dot.</li>
+  <li><kbd>⌘↩</kbd> opens your terminal at the path and runs <code>claude --resume &lt;id&gt;</code>, or plain <code>claude</code> for a fresh start. One setting picks Terminal, iTerm, Ghostty or Warp.</li>
+  <li>Plan blocks come from the GitHub milestone and issues your existing <code>/plan-project</code> flow already creates. Nothing new to maintain.</li>
+  <li>A tiny <code>ow</code> CLI from the same Rust core lets a Claude skill or stop hook write back, with the app closed.</li>
+</ul></div></details>
+
+<details><summary>The JSON contract, outerwordy/v1</summary><div class="in">
+<p class="muted">One envelope for ChatGPT, Claude and the CLI. Only <code>schema</code>, <code>op</code> and <code>project.id</code> are required; everything else is a patch.</p>
+<pre>{
+  <span class="k">"schema"</span>: <span class="s">"outerwordy/v1"</span>,
+  <span class="k">"op"</span>: <span class="s">"upsert"</span>,                       <span class="c">// upsert | archive</span>
+  <span class="k">"project"</span>: {
+    <span class="k">"id"</span>: <span class="s">"cv-expander"</span>,                  <span class="c">// slug, stable; seeds the sigil</span>
+    <span class="k">"title"</span>: <span class="s">"CV expander"</span>,
+    <span class="k">"oneLiner"</span>: <span class="s">"8-channel CV/gate expander for the Deluge"</span>,
+    <span class="k">"domain"</span>: <span class="s">"electronics"</span>,             <span class="c">// software|music|electronics|web|hardware|design|learning</span>
+    <span class="k">"stage"</span>: <span class="s">"waiting"</span>,                   <span class="c">// hint only: now|blocked|ideas|shelf</span>
+    <span class="k">"owner"</span>: <span class="s">"dor"</span>, <span class="k">"collaborators"</span>: [<span class="s">"alina"</span>],
+    <span class="k">"next"</span>: <span class="s">"Order the DAC and op-amps from Mouser"</span>,
+    <span class="k">"waitingOn"</span>: <span class="s">"parts order"</span>,
+    <span class="k">"questions"</span>: [<span class="s">"12-bit DAC enough for 1V/oct?"</span>],
+    <span class="k">"decisions"</span>: [{ <span class="k">"date"</span>: <span class="s">"2026-11-12"</span>, <span class="k">"text"</span>: <span class="s">"MCP4728 over SPI DAC"</span>, <span class="k">"by"</span>: <span class="s">"chatgpt"</span> }],
+    <span class="k">"repo"</span>: <span class="s">"dorefraim-dev/cv-expander"</span>,
+    <span class="k">"localPath"</span>: <span class="s">"~/projects/cv-expander"</span>,
+    <span class="k">"links"</span>: [{ <span class="k">"label"</span>: <span class="s">"Schematic"</span>, <span class="k">"url"</span>: <span class="s">"https://…"</span> }],
+    <span class="k">"tags"</span>: [<span class="s">"kicad"</span>, <span class="s">"deluge"</span>],
+    <span class="k">"effort"</span>: <span class="s">"weeks"</span>,                    <span class="c">// hours|days|weeks|months</span>
+    <span class="k">"source"</span>: { <span class="k">"agent"</span>: <span class="s">"chatgpt"</span>, <span class="k">"at"</span>: <span class="s">"2026-11-17T09:40:00Z"</span> }
+  }
+}</pre>
+<p><b>Merge rules.</b> Scalars replace, <code>null</code> clears. <code>questions</code>, <code>tags</code>, <code>links</code> union by value. <code>decisions</code> append, duplicates by date and text ignored. Unknown fields kept, shown dimmed. An unknown <code>id</code> creates a project only with <code>title</code> and <code>domain</code> present; otherwise the paste sheet asks which project you meant.</p>
+<p><b>Instructions for ChatGPT</b> (project or custom instructions):</p>
+<pre>When we finish discussing a project, end your reply with one fenced json block in the
+"outerwordy/v1" format. Use op "upsert". Always include project.id (lowercase slug I gave
+you, or ask if unsure). Include only fields that changed in this conversation, plus "next"
+(one sentence, an action, max 90 chars). If blocked on something outside the code set waitingOn; if being worked on
+set stage "now"; if it shipped set stage "shelf". New decisions go in "decisions" with today's date and
+by:"chatgpt". Never invent repo or localPath. No prose after the block.</pre>
+<p class="muted">Hebrew mode appends one sentence: write next, questions and decisions in Hebrew; keep ids and enums English.</p>
+</div></details>
+
+<details><summary>Architecture, sync, login, updates</summary><div class="in">
+<ul>
+  <li><b>App.</b> Tauri 2, Rust core, Svelte 5 UI. The core does git sync, GitHub API, session scanning, JSON merge, sigil generation and terminal launch, and builds the <code>ow</code> CLI. SQLite cache for instant launch; the repo is the truth.</li>
+  <li><b>Data.</b> A private repo <code>outerwordy-data</code> with <code>projects/&lt;id&gt;/project.json</code> and optional <code>notes.md</code>. Pull on focus, commit and push on change. One file per project means you and Dor rarely collide; when you do, the app shows a two-column merge. Offline works, history is free, nothing to host.</li>
+  <li><b>Login.</b> GitHub only, device flow like <code>gh auth login</code>. Identity, read access to data and releases, push rights if you have them. Owner and collaborators are GitHub logins.</li>
+  <li><b>Updates.</b> Push a tag, CI builds a universal <code>.dmg</code> and <code>latest.json</code> to a GitHub Release. The app checks the feed with the signed-in token, so a private repo works. Read access gets updates, write access ships them. Ad-hoc signing is enough for two people.</li>
+</ul>
+<table>
+<tr><th>#</th><th>ships</th><th>you get</th></tr>
+<tr><td>1</td><td>Data repo, schema, <code>ow</code> CLI (validate, upsert, list, sigil)</td><td>Paste ChatGPT blocks from the terminal today</td></tr>
+<tr><td>2</td><td>Rail, stage screens, Open, drawers, species, dark/light, en/he, GitHub sign-in, git sync</td><td>The field, shared with Dor</td></tr>
+<tr><td>3</td><td>Session scanner, live dot, Continue in terminal</td><td>The bridge to the CLI</td></tr>
+<tr><td>4</td><td>Plan blocks, sigil reveal, Paste sheet, auto-update</td><td>Hands-off syncing; Dor installs once</td></tr>
+<tr><td>5</td><td>Review, ⌘K, ⌘L list, menu-bar pixel</td><td>The part that makes you come back</td></tr>
+</table>
+</div></details>
+</section>
+
+<section class="prose">
+<h2>Still yours to decide</h2>
+<ul>
+  <li>Stage names: now / blocked / ideas / shelf. Rename any of them.</li>
+  <li>Where <code>outerwordy-data</code> lives: your account with Dor as collaborator, or a two-person org.</li>
+  <li>Default terminal for <kbd>⌘↩</kbd>.</li>
+  <li>Default language per user.</li>
+</ul>
+<p class="muted">When those are set, <code>/start-project</code> creates the repo and the plan.</p>
+</section>
+</div>
+
+<script>
+(function(){
+  function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h;}
+  function next(h){h^=h<<13;h>>>=0;h^=h>>>17;h^=h<<5;return h>>>0;}
+  function sprite(seed,dom){
+    var h=hash(seed)||1,grid={},eyes={};
+    function r(){h=next(h);return h%100;}
+    function set(x,y){grid[x+','+y]=1;grid[(7-x)+','+y]=1;}
+    function fill(y0,y1,p){for(var y=y0;y<=y1;y++)for(var x=0;x<4;x++){if(r()<p(x,y))set(x,y);}}
+    var ex,ey,y;
+    if(dom==='music'){            /* blob: round, ears, no legs */
+      fill(1,6,function(x,y){var mid=Math.abs(y-3.5);return x>=1?(92-mid*14):(y>1&&y<6?60:8);});
+      set(3,0);set(3,7);if(r()<50)set(2,0);ex=1+(r()%2);ey=2+(r()%2);
+    }else if(dom==='electronics'){ /* bug: narrow body, many legs */
+      fill(1,6,function(x){return x>=2?88:0;});
+      for(y=2;y<8;y++){if(r()<70)set(0,y);if(r()<55)set(1,y);}
+      if(r()<60)set(2,0);ex=2;ey=1+(r()%2);
+    }else if(dom==='web'){        /* jelly: dome, tentacles */
+      fill(0,3,function(x,y){return y===0?(x>=2?70:0):(x>=1?92:50);});
+      for(y=4;y<8;y++){if(r()<75)set(1,y);if(r()<55)set(3,y);if(r()<35)set(0,y);}
+      ex=1+(r()%2);ey=1+(r()%2);
+    }else if(dom==='hardware'){   /* bot: square body, antenna, feet */
+      fill(1,5,function(x,y){return x>=1?94:(y===1||y===5?20:60);});
+      set(3,0);if(r()<50)set(2,0);set(1,6);set(1,7);if(r()<50)set(2,6);
+      ex=1+(r()%2);ey=2;
+    }else if(dom==='design'){     /* ghost: rounded top, wavy hem */
+      fill(1,5,function(x,y){return y===1?(x>=2?90:0):(x>=1?95:70);});
+      set(1,6);set(3,6);if(r()<50)set(0,6);set(1,7);if(r()<60)set(3,7);
+      ex=1+(r()%2);ey=2+(r()%2);
+    }else if(dom==='learning'){   /* owl: ear tufts, round head, big eyes, feet */
+      set(0,0);set(1,1);if(r()<50)set(0,1);
+      fill(2,6,function(x,y){return y===2?(x>=1?92:30):(x>=1?96:60);});
+      set(1,7);if(r()<50)set(2,7);
+      ex=1;ey=3;
+    }else{                        /* invader: antennae, wide body, legs */
+      fill(0,1,function(x){return x<=1?30:20;});
+      fill(2,5,function(x){return x>=2?82:42;});for(y=2;y<6;y++)set(3,y);
+      fill(6,7,function(x){return x<2?52:30;});
+      ex=1+(r()%2);ey=2+(r()%2);
+    }
+    set(ex,ey);set(ex+1,ey);eyes[ex+','+ey]=1;eyes[(7-ex)+','+ey]=1;
+    return Object.keys(grid).map(function(k){var c=k.split(',').map(Number);var d=Math.abs(c[0]-3.5)+Math.abs(c[1]-3.5);
+      return {x:c[0],y:c[1],eye:!!eyes[k],k:(eyes[k]?100:0)+d+r()/60};}).sort(function(a,b){return a.k-b.k;});
+  }
+  function draw(el){
+    var cells=sprite(el.dataset.seed||'x',el.dataset.domain||'software'),p=parseFloat(el.dataset.progress||'1'),color=el.dataset.color||'currentColor';
+    var eye=/mu|pink/.test(color)?'var(--m-cyan)':(/de|le|coral|sky/.test(color)?'var(--m-fg)':'var(--m-pink)');
+    var shown=Math.round(cells.length*p),on=[],off=[];
+    cells.forEach(function(c,i){var col=i<shown?(c.eye?eye:color):'var(--m-dim,var(--line))';
+      (i<shown?on:off).push('calc(var(--px,6px)*'+c.x+') calc(var(--px,6px)*'+c.y+') 0 0 '+col);});
+    el.style.setProperty('--prog',p);
+    el.innerHTML='';
+    [off,on].forEach(function(list){if(!list.length)return;var i=document.createElement('i');i.style.boxShadow=list.join(',');el.appendChild(i);});
+  }
+  document.querySelectorAll('.sigil').forEach(draw);
+
+  var mock=document.getElementById('mock');
+  var views=['field','open','review','paste','list'];
+  function show(v){
+    views.forEach(function(k){document.getElementById('view-'+k).classList.toggle('hidden-view',k!==v);});
+    document.querySelectorAll('[data-view]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.view===v));});
+  }
+  document.querySelectorAll('[data-view]').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.view);});});
+  document.querySelectorAll('[data-open]').forEach(function(c){c.addEventListener('click',function(){show(c.dataset.open);});});
+  document.querySelector('.back').addEventListener('click',function(){show('field');});
+  document.querySelectorAll('.rail a[data-stage]').forEach(function(a){a.addEventListener('click',function(){
+    if(a.dataset.view){show(a.dataset.view);return;}
+    document.querySelectorAll('.rail a').forEach(function(x){x.classList.toggle('on',x===a);});
+    document.querySelectorAll('[data-panel]').forEach(function(p){p.classList.toggle('hidden-view',p.dataset.panel!==a.dataset.stage);});
+  });});
+  document.querySelectorAll('[data-mock]').forEach(function(b){b.addEventListener('click',function(){
+    if(b.dataset.mock) mock.setAttribute('data-mock',b.dataset.mock); else mock.removeAttribute('data-mock');
+    document.querySelectorAll('[data-mock]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});
+  });});
+  mock.querySelectorAll('a[href^="#"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();});});
+})();
+</script>

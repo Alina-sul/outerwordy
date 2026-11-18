@@ -29,6 +29,8 @@ export const en = {
   sync: "sync",
   "sync.tip": "Pull, commit and push the data repo. Happens by itself after every change.",
   explain: "explain",
+  "look.size.tip": "Text size. Saved for this machine.",
+  "look.contrast.tip": "How bright the quiet text is. Saved for this machine.",
   // creature / card
   on: "on",
   next: "next",

@@ -56,6 +56,14 @@ class FieldStore {
     const root = document.documentElement;
     if (c.theme === "auto") root.removeAttribute("data-theme");
     else root.setAttribute("data-theme", c.theme);
+    this.applyLook(c.textScale, c.contrast);
+  }
+
+  /** Live preview of the top-bar knobs; `saveConfig` persists them. */
+  applyLook(textScale: number, contrast: number): void {
+    const root = document.documentElement;
+    root.style.setProperty("--intensity", String(contrast));
+    (root.style as CSSStyleDeclaration & { zoom: string }).zoom = String(textScale);
   }
 
   async saveConfig(c: Config): Promise<void> {

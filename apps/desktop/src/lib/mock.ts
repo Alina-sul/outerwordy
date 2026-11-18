@@ -23,6 +23,8 @@ const config: Config = {
   lang: "en",
   terminal: "terminal",
   theme: "auto",
+  textScale: 1,
+  contrast: 60,
 };
 
 function project(p: Partial<Project> & Pick<Project, "id" | "title" | "domain">): Project {

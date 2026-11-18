@@ -17,6 +17,10 @@ pub struct Config {
     pub lang: String,
     pub terminal: Terminal,
     pub theme: String,
+    /// UI zoom, 0.8–1.6. Applied as CSS zoom on the window root.
+    pub text_scale: f32,
+    /// 0–100: how far secondary text sits from the background. Higher is brighter.
+    pub contrast: u8,
 }
 
 impl Default for Config {
@@ -28,6 +32,8 @@ impl Default for Config {
             lang: "en".into(),
             terminal: Terminal::default(),
             theme: "auto".into(),
+            text_scale: 1.0,
+            contrast: 60,
         }
     }
 }

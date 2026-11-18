@@ -5,8 +5,9 @@
   --bg: #0a0d20;
   --surface: #121735;
   --fg: #e9ecff;
-  --fg2: #9aa2d6;
-  --fg3: #4b5389;
+  --intensity: 60;
+  --fg2: color-mix(in oklab, var(--fg) calc((45 + var(--intensity) * 0.5) * 1%), var(--bg));
+  --fg3: color-mix(in oklab, var(--fg) calc((22 + var(--intensity) * 0.6) * 1%), var(--bg));
   --line: rgba(150, 170, 255, 0.13);
   --line2: rgba(150, 170, 255, 0.26);
   --dim: rgba(150, 170, 255, 0.14);
@@ -39,8 +40,6 @@
     --bg: #eef1fb;
     --surface: #ffffff;
     --fg: #141a3a;
-    --fg2: #525a8a;
-    --fg3: #9aa2cc;
     --line: rgba(20, 26, 58, 0.11);
     --line2: rgba(20, 26, 58, 0.22);
     --dim: rgba(20, 26, 58, 0.11);
@@ -60,8 +59,6 @@
   --bg: #eef1fb;
   --surface: #ffffff;
   --fg: #141a3a;
-  --fg2: #525a8a;
-  --fg3: #9aa2cc;
   --line: rgba(20, 26, 58, 0.11);
   --line2: rgba(20, 26, 58, 0.22);
   --dim: rgba(20, 26, 58, 0.11);
@@ -149,14 +146,14 @@ kbd {
 /* shared vocabulary */
 .pixel {
   font-family: var(--pixel);
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-weight: 400;
 }
 .mono {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--fg3);
 }
 .name {
@@ -194,6 +191,22 @@ kbd {
   opacity: 0.4;
 }
 
+/* top-bar editors */
+.knob {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg3);
+}
+.knob input[type="range"] {
+  width: 72px;
+  height: 14px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  accent-color: var(--pink);
+}
 /* popover explanations: data-tip on anything; `?` shows them all */
 [data-tip] {
   position: relative;

@@ -109,6 +109,38 @@
       {#if field.warnings.length}<span class="mono" title={field.warnings.join("\n")}
           >{t("warnings", { n: field.warnings.length })}</span
         >{/if}
+      <label class="knob mono" data-tip={t("look.size.tip")}>
+        <span class="pixel">Aa</span>
+        <input
+          id="text-scale"
+          type="range"
+          min="0.8"
+          max="1.6"
+          step="0.05"
+          value={field.config?.textScale ?? 1}
+          oninput={(e) =>
+            field.applyLook(Number(e.currentTarget.value), field.config?.contrast ?? 60)}
+          onchange={(e) =>
+            field.config &&
+            field.saveConfig({ ...field.config, textScale: Number(e.currentTarget.value) })}
+        />
+      </label>
+      <label class="knob mono" data-tip={t("look.contrast.tip")}>
+        <span class="pixel">◐</span>
+        <input
+          id="contrast"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          value={field.config?.contrast ?? 60}
+          oninput={(e) =>
+            field.applyLook(field.config?.textScale ?? 1, Number(e.currentTarget.value))}
+          onchange={(e) =>
+            field.config &&
+            field.saveConfig({ ...field.config, contrast: Number(e.currentTarget.value) })}
+        />
+      </label>
       <button class="mono" onclick={() => (overlay = "paste")} data-tip={t("paste.tip")}
         >{t("paste")} <kbd>⌘V</kbd></button
       >

@@ -85,6 +85,8 @@ export interface Config {
   lang: Lang;
   terminal: Terminal;
   theme: Theme;
+  textScale: number;
+  contrast: number;
 }
 
 export interface Field {

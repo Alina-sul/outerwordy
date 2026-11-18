@@ -25,6 +25,8 @@ export const he: Record<Key, string> = {
   sync: "סנכרון",
   "sync.tip": "משיכה, קומיט ודחיפה של ריפו הנתונים. קורה לבד אחרי כל שינוי.",
   explain: "הסבר",
+  "look.size.tip": "גודל הטקסט. נשמר למחשב הזה.",
+  "look.contrast.tip": "כמה בהיר הטקסט השקט. נשמר למחשב הזה.",
   on: "על",
   next: "הבא",
   back: "שדה",

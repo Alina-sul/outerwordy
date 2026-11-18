@@ -97,10 +97,18 @@ fn view(p: Project, ctx: &Ctx) -> ProjectView {
     let last_commit_at = repo.as_ref().and_then(|r| r.last_commit_at);
     let stage = derive_stage(&p, StageInput { last_session_at, last_commit_at, now: None });
     let gh_plan: Option<Plan> = slug_of(&p, repo.as_ref()).and_then(|s| ctx.cache.get_stale(&format!("plan:{s}")));
-    let (plan, plan_source) = match (gh_plan, repo.as_ref().and_then(|r| r.plan_md), p.plan) {
-        (Some(g), _, _) => (Some(g), Some("github".to_owned())),
-        (None, Some(m), _) => (Some(m), Some("plan.md".to_owned())),
-        (None, None, Some(r)) => (Some(r), Some("record".to_owned())),
+    // GitHub wins when it has issues; a repo with none falls through to PLAN.md checkboxes,
+    // then to what the record says. PR counts from GitHub ride along either way.
+    let plan_md = repo.as_ref().and_then(|r| r.plan_md);
+    let with_prs = |mut plan: Plan| {
+        if let Some(g) = gh_plan { plan.open_prs = g.open_prs; plan.merged_prs = g.merged_prs; }
+        plan
+    };
+    let (plan, plan_source) = match (gh_plan, plan_md, p.plan) {
+        (Some(g), _, _) if g.total > 0 => (Some(g), Some("github".to_owned())),
+        (_, Some(m), _) => (Some(with_prs(m)), Some("plan.md".to_owned())),
+        (_, None, Some(r)) => (Some(with_prs(r)), Some("record".to_owned())),
+        (Some(g), None, None) => (Some(g), Some("github".to_owned())),
         _ => (None, None),
     };
     let live_others = ctx

@@ -29,7 +29,11 @@
     const lang = q.get("lang");
     const theme = q.get("theme");
     if (field.config && (lang || theme)) {
-      await field.saveConfig({ ...field.config, lang: (lang ?? field.config.lang) as never, theme: (theme ?? field.config.theme) as never });
+      await field.saveConfig({
+        ...field.config,
+        lang: (lang ?? field.config.lang) as never,
+        theme: (theme ?? field.config.theme) as never,
+      });
     }
     const stage = q.get("stage");
     if (stage) field.showField(stage as never);

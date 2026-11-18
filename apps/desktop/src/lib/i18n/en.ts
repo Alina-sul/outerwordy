@@ -30,8 +30,6 @@ export const en = {
   "sync.tip": "Pull, commit and push the data repo. Happens by itself after every change.",
   explain: "explain",
   // creature / card
-  "live.tip": "A Claude session is running in this folder right now.",
-  "frame.tip": "The bottom edge of the frame fills as plan issues close. Eyes appear last.",
   on: "on",
   next: "next",
   // open view

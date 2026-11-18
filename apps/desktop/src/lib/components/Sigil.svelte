@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { Cell } from "$lib/types";
-  import { t } from "$lib/i18n/index.svelte";
 
   interface Props {
     cells: Cell[];
@@ -27,15 +26,10 @@
   const off = $derived(shadow(cells.slice(shown), () => "var(--dim)"));
 </script>
 
-<span
-  class="sigil"
-  class:frame
-  style="--px:{px}px; --ink:{color}; --prog:{progress}"
-  data-tip={frame ? t("frame.tip") : undefined}
->
+<span class="sigil" class:frame style="--px:{px}px; --ink:{color}; --prog:{progress}">
   {#if off}<i style="box-shadow:{off}"></i>{/if}
   {#if on}<i style="box-shadow:{on}"></i>{/if}
-  {#if live}<b class="live" data-tip={t("live.tip")}></b>{/if}
+  {#if live}<b class="live"></b>{/if}
 </span>
 
 <style>

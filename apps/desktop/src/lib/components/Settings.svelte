@@ -32,6 +32,28 @@
       </div>
     </div>
     <div class="row">
+      <span class="pixel">{t("settings.text")}</span>
+      <div class="seg">
+        {#each [["s", 1], ["m", 1.15], ["l", 1.3]] as [k, v] (k)}
+          <button
+            class:on={(cfg.textScale >= 1.3 ? "l" : cfg.textScale >= 1.15 ? "m" : "s") === k}
+            onclick={() => save({ textScale: Number(v) })}>{t(`settings.text.${k}` as Key)}</button
+          >
+        {/each}
+      </div>
+    </div>
+    <div class="row">
+      <span class="pixel">{t("settings.quiet")}</span>
+      <div class="seg">
+        {#each [["dim", 30], ["normal", 60], ["bright", 90]] as [k, v] (k)}
+          <button
+            class:on={(cfg.contrast >= 80 ? "bright" : cfg.contrast >= 50 ? "normal" : "dim") === k}
+            onclick={() => save({ contrast: Number(v) })}>{t(`settings.quiet.${k}` as Key)}</button
+          >
+        {/each}
+      </div>
+    </div>
+    <div class="row">
       <span class="pixel">{t("settings.terminal")}</span>
       <div class="seg">
         {#each terminals as tm (tm)}<button
@@ -55,9 +77,7 @@
     <div class="row">
       <span class="pixel">{t("settings.remote")}</span>
       <span class="mono">{field.hasRemote ? "origin" : t("settings.remote.none")}</span>
-      <button class="btn ghost" onclick={() => field.sync()} data-tip={t("sync.tip")}
-        >{t("sync")}</button
-      >
+      <button class="btn ghost" onclick={() => field.sync()}>{t("sync")}</button>
     </div>
     <div class="row species">
       <span class="pixel">{t("settings.species")}</span>

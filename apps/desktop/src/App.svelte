@@ -41,7 +41,6 @@
     const id = q.get("id");
     if (view === "open" && id) field.openProject(id);
     else if (view) field.show(view as never);
-    if (q.get("tips")) field.tipsOn = true;
   }
 
   onMount(() => {
@@ -89,8 +88,6 @@
       return;
     } else if (meta && e.key === "Enter" && field.view === "open" && field.open) {
       field.continueInTerminal(field.open.project.id, field.open.sessions[0]?.id);
-    } else if (e.key === "?") {
-      field.tipsOn = !field.tipsOn;
     } else if (field.view === "review" && ["1", "2", "3"].includes(e.key)) {
       review?.pick(Number(e.key));
     } else {
@@ -102,52 +99,15 @@
 
 <svelte:window onkeydown={keydown} />
 
-<div class="app" class:tips-on={field.tipsOn}>
+<div class="app">
   <header class="top" data-tauri-drag-region>
     <span class="pixel wm">OUTERWORDY</span>
     <span class="right">
       {#if field.warnings.length}<span class="mono" title={field.warnings.join("\n")}
           >{t("warnings", { n: field.warnings.length })}</span
         >{/if}
-      <label class="knob mono" data-tip={t("look.size.tip")}>
-        <span class="pixel">Aa</span>
-        <input
-          id="text-scale"
-          type="range"
-          min="0.8"
-          max="1.6"
-          step="0.05"
-          value={field.config?.textScale ?? 1}
-          oninput={(e) =>
-            field.applyLook(Number(e.currentTarget.value), field.config?.contrast ?? 60)}
-          onchange={(e) =>
-            field.config &&
-            field.saveConfig({ ...field.config, textScale: Number(e.currentTarget.value) })}
-        />
-      </label>
-      <label class="knob mono" data-tip={t("look.contrast.tip")}>
-        <span class="pixel">◐</span>
-        <input
-          id="contrast"
-          type="range"
-          min="0"
-          max="100"
-          step="5"
-          value={field.config?.contrast ?? 60}
-          oninput={(e) =>
-            field.applyLook(field.config?.textScale ?? 1, Number(e.currentTarget.value))}
-          onchange={(e) =>
-            field.config &&
-            field.saveConfig({ ...field.config, contrast: Number(e.currentTarget.value) })}
-        />
-      </label>
-      <button class="mono" onclick={() => (overlay = "paste")} data-tip={t("paste.tip")}
-        >{t("paste")} <kbd>⌘V</kbd></button
-      >
+      <button class="mono" onclick={() => (overlay = "paste")}>{t("paste")} <kbd>⌘V</kbd></button>
       <button class="mono" onclick={() => (overlay = "jump")}>{t("jump")} <kbd>⌘K</kbd></button>
-      <button class="mono" onclick={() => (field.tipsOn = !field.tipsOn)}
-        >{t("explain")} <kbd>?</kbd></button
-      >
       {#each people as who (who)}<span
           class="pxav"
           style="background: var(--c-{who === field.config?.user ? 'software' : 'electronics'})"

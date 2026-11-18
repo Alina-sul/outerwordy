@@ -48,29 +48,20 @@
       <p class="q" dir="auto">{text}</p>
       <div class="acts">
         {#if item.kind === "stale-block"}
-          <button
-            class="p"
-            data-tip={t("review.stillWaiting.tip")}
-            onclick={() => answer({ waitingSince: new Date().toISOString() })}
+          <button class="p" onclick={() => answer({ waitingSince: new Date().toISOString() })}
             >{t("review.stillWaiting")}<kbd>1</kbd></button
           >
-          <button
-            data-tip={t("review.unblock.tip")}
-            onclick={() => answer({ waitingOn: null, stage: "now" })}
+          <button onclick={() => answer({ waitingOn: null, stage: "now" })}
             >{t("review.unblock")}<kbd>2</kbd></button
           >
-          <button data-tip={t("review.letGo.tip")} onclick={() => answer({ waitingOn: null })}
+          <button onclick={() => answer({ waitingOn: null })}
             >{t("review.letGo")}<kbd>3</kbd></button
           >
         {:else if item.kind === "slipped"}
-          <button
-            class="p"
-            data-tip={t("review.stillOnIt.tip")}
-            onclick={() => answer({ stage: "now" })}>{t("review.stillOnIt")}<kbd>1</kbd></button
+          <button class="p" onclick={() => answer({ stage: "now" })}
+            >{t("review.stillOnIt")}<kbd>1</kbd></button
           >
-          <button data-tip={t("review.itsAnIdea.tip")} onclick={() => answer(null)}
-            >{t("review.itsAnIdea")}<kbd>2</kbd></button
-          >
+          <button onclick={() => answer(null)}>{t("review.itsAnIdea")}<kbd>2</kbd></button>
           <button onclick={() => answer({ stage: "shelf" })}>{t("review.ship")}<kbd>3</kbd></button>
         {:else}
           <input

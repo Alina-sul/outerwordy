@@ -77,19 +77,11 @@
 
     <div class="stage">
       {#each STAGES as s (s)}
-        <button
-          class:on={view.stage === s}
-          onclick={() => setStage(s)}
-          data-tip={t(`stage.${s}.tip` as Key)}
-        >
+        <button class:on={view.stage === s} onclick={() => setStage(s)}>
           {t(`stage.${s}` as Key)}
         </button>
       {/each}
-      <button
-        class="pin mono"
-        onclick={() => field.patch(p.id, { pinned: !p.pinned })}
-        data-tip={t("pin.tip")}
-      >
+      <button class="pin mono" onclick={() => field.patch(p.id, { pinned: !p.pinned })}>
         {p.pinned ? t("unpin") : t("pin")}
       </button>
     </div>
@@ -134,7 +126,7 @@
 
     <div class="actions">
       {#if p.localPath}
-        <button class="btn" onclick={continueLatest} data-tip={t("continue.tip")}>
+        <button class="btn" onclick={continueLatest}>
           {t("continue")} <kbd>⌘↩</kbd>
         </button>
         {#if latest}
@@ -219,9 +211,7 @@
         <button class="btn ghost" onclick={() => (confirmDrop = false)}>{t("paste.discard")}</button
         >
       {:else}
-        <button class="mono" onclick={() => (confirmDrop = true)} data-tip={t("archive.tip")}
-          >{t("archive")}</button
-        >
+        <button class="mono" onclick={() => (confirmDrop = true)}>{t("archive")}</button>
       {/if}
     </div>
   </div>

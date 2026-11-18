@@ -9,32 +9,17 @@
 
 <nav class="rail">
   {#each STAGES as s, i (s)}
-    <button
-      class="pixel"
-      class:on={on(s)}
-      onclick={() => field.showField(s)}
-      data-tip={t(`stage.${s}.tip` as Key)}
-    >
+    <button class="pixel" class:on={on(s)} onclick={() => field.showField(s)}>
       <span>{t(`stage.${s}` as Key)}</span>
       <span class="mono">{counts[s]}<kbd>⌘{i + 1}</kbd></span>
     </button>
   {/each}
   <span class="sp"></span>
-  <button
-    class="pixel"
-    class:on={field.view === "review"}
-    onclick={() => field.show("review")}
-    data-tip={t("review.tip")}
-  >
+  <button class="pixel" class:on={field.view === "review"} onclick={() => field.show("review")}>
     <span>{t("review")}</span>
     {#if field.review.length}<i class="dot"></i>{/if}
   </button>
-  <button
-    class="pixel"
-    class:on={field.view === "list"}
-    onclick={() => field.show("list")}
-    data-tip={t("list.tip")}
-  >
+  <button class="pixel" class:on={field.view === "list"} onclick={() => field.show("list")}>
     <span>{t("list")}</span><kbd>⌘L</kbd>
   </button>
   <button class="pixel" class:on={field.view === "settings"} onclick={() => field.show("settings")}>

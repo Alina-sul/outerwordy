@@ -4,6 +4,7 @@
   import { t } from "$lib/i18n/index.svelte";
   import { ago, monthYear } from "$lib/format";
   import Sigil from "./Sigil.svelte";
+  import Avatar from "./Avatar.svelte";
 
   interface Props {
     view: ProjectView;
@@ -32,7 +33,11 @@
     {px}
     live={view.live}
   />
-  <span class="name">{p.title}</span>
+  <span class="name"
+    >{p.title}{#if view.liveOthers.length}<span class="others"
+        >{#each view.liveOthers as who (who)}<Avatar login={who} size={12} />{/each}</span
+      >{/if}</span
+  >
   <span class="hint" dir="auto">{hint}</span>
 </button>
 
@@ -51,6 +56,16 @@
   }
   .name {
     font-size: 12.5px;
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .others {
+    display: inline-flex;
+    gap: 3px;
+    padding: 1px;
+    border: 1px solid var(--green);
+    border-radius: 2px;
   }
   .hint {
     font-size: 12px;

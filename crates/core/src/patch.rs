@@ -1,8 +1,9 @@
 //! The `outerwordy/v1` envelope: what ChatGPT, Claude and the CLI hand us, and how it merges.
 //!
-//! Rules: scalars replace, `null` clears; `questions`, `tags`, `links` union by value;
-//! `decisions` append and ignore duplicates by date and text; unknown fields are kept.
-//! `stage` is accepted as a convenience and translated into the facts that drive it.
+//! Rules: scalars replace, `null` clears; `tags` and `resources` union by value; `decisions`
+//! append and ignore duplicates by date and text; unknown fields are kept. `stage` is accepted
+//! as a convenience and translated into the facts that drive it. `op: replace` skips the merge
+//! and stores the given record as is, for the raw editor.
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -16,6 +17,7 @@ use crate::{Error, Result, SCHEMA};
 pub enum Op {
     Upsert,
     Archive,
+    Replace,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -86,12 +88,13 @@ pub fn preview_envelope(existing: Option<&Project>, env: &Envelope, actor: &str,
         Some(p) => serde_json::to_value(p)?.as_object().cloned().unwrap_or_default(),
         None => Map::new(),
     };
-    let mut after = before.clone();
+    let mut after = if env.op == Op::Replace { Map::new() } else { before.clone() };
 
     for (k, v) in patch {
         match k.as_str() {
             "stage" => apply_stage(&mut after, v)?,
-            "questions" | "tags" | "links" => union(&mut after, k, v),
+            "links" => union(&mut after, "resources", v),
+            "tags" | "resources" if env.op != Op::Replace => union(&mut after, k, v),
             "decisions" => append_decisions(&mut after, v),
             _ => {
                 if v.is_null() {
@@ -233,11 +236,12 @@ mod tests {
 
     #[test]
     fn merges_lists_and_clears_with_null() {
-        let e = env(r#"{"schema":"outerwordy/v1","op":"upsert","project":{"id":"p","title":"P","domain":"software","questions":["a"],"waitingOn":"x","tags":["t"]}}"#);
+        let e = env(r#"{"schema":"outerwordy/v1","op":"upsert","project":{"id":"p","title":"P","domain":"software","tags":["a"],"waitingOn":"x","links":[{"label":"Docs","url":"https://x"}]}}"#);
         let p1 = apply_envelope(None, &e, "alina", "cli").unwrap();
-        let e2 = env(r#"{"schema":"outerwordy/v1","op":"upsert","project":{"id":"p","questions":["a","b"],"waitingOn":null,"decisions":[{"date":"2026-11-16","text":"d","by":"chatgpt"}]}}"#);
+        assert_eq!(p1.resources.len(), 1, "links alias lands in resources");
+        let e2 = env(r#"{"schema":"outerwordy/v1","op":"upsert","project":{"id":"p","tags":["a","b"],"waitingOn":null,"decisions":[{"date":"2026-11-16","text":"d","by":"chatgpt"}]}}"#);
         let pv = preview_envelope(Some(&p1), &e2, "alina", "paste").unwrap();
-        assert_eq!(pv.project.questions, vec!["a", "b"]);
+        assert_eq!(pv.project.tags, vec!["a", "b"]);
         assert!(pv.project.waiting_on.is_none() && pv.project.waiting_since.is_none());
         assert_eq!(pv.project.decisions.len(), 1);
         assert!(pv.changes.iter().any(|c| c.field == "waitingOn" && c.after.is_none()));
@@ -250,6 +254,15 @@ mod tests {
         let e = env("```json\n{\"schema\":\"outerwordy/v1\",\"op\":\"upsert\",\"project\":{\"id\":\"p\",\"title\":\"P\",\"domain\":\"music\",\"stage\":\"shelf\"}}\n```");
         let p = apply_envelope(None, &e, "a", "paste").unwrap();
         assert!(p.shelved_at.is_some());
+    }
+
+    #[test]
+    fn replace_drops_fields_left_out() {
+        let e = env(r#"{"schema":"outerwordy/v1","op":"upsert","project":{"id":"p","title":"P","domain":"web","tags":["x"],"next":"n"}}"#);
+        let p1 = apply_envelope(None, &e, "a", "cli").unwrap();
+        let e2 = env(r#"{"schema":"outerwordy/v1","op":"replace","project":{"id":"p","title":"P2","domain":"web","owner":"a"}}"#);
+        let p2 = apply_envelope(Some(&p1), &e2, "a", "app").unwrap();
+        assert!(p2.tags.is_empty() && p2.next.is_none() && p2.title == "P2");
     }
 
     #[test]

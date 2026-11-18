@@ -4,9 +4,12 @@
 import { sigilPreview } from "./species";
 import type {
   ApplyResult,
+  Candidate,
   Config,
   Field,
+  GhUser,
   Patch,
+  Plan,
   Preview,
   Project,
   ProjectView,
@@ -25,7 +28,14 @@ const config: Config = {
   theme: "auto",
   textScale: 1,
   contrast: 60,
+  scanRoots: ["~/private-projects"],
+  excludedPaths: [],
 };
+
+const people: GhUser[] = [
+  { login: "Alina-sul", avatarUrl: "" },
+  { login: "dorefraim-dev", avatarUrl: "" },
+];
 
 function project(p: Partial<Project> & Pick<Project, "id" | "title" | "domain">): Project {
   return {
@@ -33,9 +43,8 @@ function project(p: Partial<Project> & Pick<Project, "id" | "title" | "domain">)
     collaborators: [],
     pinned: false,
     archived: false,
-    questions: [],
     decisions: [],
-    links: [],
+    resources: [],
     tags: [],
     ...p,
   };
@@ -48,11 +57,16 @@ const projects: Project[] = [
     domain: "software",
     collaborators: ["dorefraim-dev"],
     oneLiner: "The map screen for everything we build",
+    description:
+      "A Mac app and CLI that holds every project we work on with ChatGPT and Claude. The data is a git repo; the app reads Claude sessions and local repos to know what is moving.",
     next: "Run the desktop app on real data and fix what looks wrong",
     workedAt: iso(0),
     localPath: "~/private-projects/outerwordy",
     repo: "Alina-sul/outerwordy",
-    plan: { done: 2, total: 12 },
+    resources: [
+      { label: "Design page", url: "https://claude.ai/artifact/4XLkTUANgk7zV2dqvE5G7X" },
+      { label: "Data repo", path: "~/outerwordy-data" },
+    ],
     decisions: [{ date: "2026-11-17", text: "Four stages, two derived", by: "claude" }],
   }),
   project({
@@ -65,8 +79,6 @@ const projects: Project[] = [
     workedAt: iso(1),
     localPath: "~/private-projects/partgeist",
     repo: "Alina-sul/partgeist",
-    plan: { done: 7, total: 12 },
-    questions: ["Sketch pane: native canvas or web?"],
   }),
   project({
     id: "dorcula",
@@ -77,7 +89,6 @@ const projects: Project[] = [
     oneLiner: "LXR drum synth engine for the Deluge",
     next: "Flash the .bin and record a first kit",
     workedAt: iso(3),
-    plan: { done: 11, total: 12 },
   }),
   project({
     id: "cv-expander",
@@ -88,7 +99,6 @@ const projects: Project[] = [
     next: "Order the DAC and op-amps",
     waitingOn: "parts order",
     waitingSince: iso(5),
-    plan: { done: 2, total: 10 },
   }),
   project({
     id: "synth-lab",
@@ -98,7 +108,6 @@ const projects: Project[] = [
     next: "Run inside Live and confirm LED feedback",
     waitingOn: "a free evening with the hardware",
     waitingSince: iso(23),
-    plan: { done: 6, total: 12 },
   }),
   project({
     id: "erel-image-perf",
@@ -107,7 +116,6 @@ const projects: Project[] = [
     oneLiner: "Faster images on the Erel Antiques site",
     next: "Upload-time WebP variants served from GCS",
     workedAt: iso(19),
-    plan: { done: 3, total: 10 },
   }),
   project({
     id: "cymatik",
@@ -154,6 +162,51 @@ const projects: Project[] = [
   }),
 ];
 
+const plans: Record<string, Plan> = {
+  outerwordy: { done: 2, total: 12, openPrs: 0, mergedPrs: 0 },
+  partgeist: { done: 7, total: 12, openPrs: 2, mergedPrs: 18 },
+  dorcula: { done: 11, total: 12, openPrs: 1, mergedPrs: 2 },
+  "cv-expander": { done: 2, total: 10, openPrs: 0, mergedPrs: 0 },
+  "synth-lab": { done: 6, total: 12, openPrs: 0, mergedPrs: 0 },
+  "erel-image-perf": { done: 3, total: 10, openPrs: 0, mergedPrs: 4 },
+};
+
+let candidates: Candidate[] = [
+  {
+    path: "~/private-projects/agent-deck",
+    name: "agent-deck",
+    info: {
+      path: "~/private-projects/agent-deck",
+      branch: "main",
+      lastCommitAt: iso(12),
+      lastCommit: "Dark theme",
+      slug: "Alina-sul/agent-deck",
+      readme: "Desktop app for launching Claude agents and watching them work.",
+      hasClaudeMd: true,
+      hasPlan: true,
+      commits: 43,
+      dirty: false,
+      suggestedDomain: "software",
+    },
+  },
+  {
+    path: "~/private-projects/music-production/petkeeper",
+    name: "petkeeper",
+    info: {
+      path: "~/private-projects/music-production/petkeeper",
+      branch: "main",
+      lastCommitAt: iso(40),
+      lastCommit: "Initial import",
+      readme: "Desktop librarian for hardware synth presets and samples.",
+      hasClaudeMd: false,
+      hasPlan: false,
+      commits: 8,
+      dirty: true,
+      suggestedDomain: "music",
+    },
+  },
+];
+
 function stageOf(p: Project): ProjectView["stage"] {
   if (p.shelvedAt) return "shelf";
   if (p.waitingOn) return "blocked";
@@ -163,7 +216,8 @@ function stageOf(p: Project): ProjectView["stage"] {
 }
 
 function view(p: Project): ProjectView {
-  const progress = p.shelvedAt ? 1 : p.plan && p.plan.total ? p.plan.done / p.plan.total : 0;
+  const plan = plans[p.id];
+  const progress = p.shelvedAt ? 1 : plan && plan.total ? plan.done / plan.total : 0;
   const live = p.id === "outerwordy";
   return {
     project: p,
@@ -183,16 +237,38 @@ function view(p: Project): ProjectView {
           },
         ]
       : [],
+    repo: p.localPath
+      ? {
+          path: p.localPath,
+          branch: "main",
+          lastCommitAt: p.workedAt,
+          lastCommit: "Merge pull request #18 from feat/sidebar-resize",
+          slug: p.repo,
+          readme: p.oneLiner,
+          hasClaudeMd: true,
+          hasPlan: true,
+          commits: 40,
+          dirty: false,
+          suggestedDomain: p.domain,
+        }
+      : undefined,
+    plan,
+    planSource: plan ? "github" : undefined,
+    liveOthers: p.id === "partgeist" ? ["dorefraim-dev"] : [],
   };
 }
 
 const ok: SyncReport = { pulled: false, pushed: false, warnings: [] };
 
 export const loadField = async (): Promise<Field> => ({
-  projects: projects.map(view),
+  projects: projects.filter((p) => !p.archived).map(view),
   warnings: [],
   config,
-  hasRemote: false,
+  hasRemote: true,
+  me: people[0],
+  people,
+  candidates,
+  presence: [{ login: "dorefraim-dev", at: iso(0), project: "partgeist", machine: "dor-mbp" }],
 });
 export const loadReview = async (): Promise<ReviewItem[]> => [
   { id: "synth-lab", kind: "stale-block", days: 23 },
@@ -200,15 +276,39 @@ export const loadReview = async (): Promise<ReviewItem[]> => [
 export const saveConfig = async (c: Config): Promise<Config> => Object.assign(config, c);
 export const syncNow = async (): Promise<SyncReport> => ok;
 export const continueInTerminal = async (): Promise<void> => {};
+export const refreshGithub = async (): Promise<Record<string, Plan>> => plans;
+export const reveal = async (): Promise<void> => {};
+export const excludePath = async (path: string): Promise<Config> => {
+  candidates = candidates.filter((c) => c.path !== path);
+  config.excludedPaths = [...config.excludedPaths, path];
+  return config;
+};
+export const addCandidate = async (path: string): Promise<ApplyResult> => {
+  const c = candidates.find((x) => x.path === path)!;
+  candidates = candidates.filter((x) => x.path !== path);
+  return {
+    view: view(
+      merge(c.name.toLowerCase(), {
+        title: c.name,
+        domain: c.info.suggestedDomain,
+        description: c.info.readme,
+        repo: c.info.slug,
+        localPath: c.path,
+      }),
+    ),
+    sync: ok,
+  };
+};
 
-function merge(id: string, patch: Patch): Project {
+function merge(id: string, patch: Patch, replace = false): Project {
   const i = projects.findIndex((p) => p.id === id);
-  const base = i >= 0 ? projects[i]! : project({ id, title: id, domain: "software" });
+  const base = i >= 0 && !replace ? projects[i]! : project({ id, title: id, domain: "software" });
   const { stage, ...rest } = patch;
   const next: Project = { ...base };
+  const bag = next as unknown as Record<string, unknown>;
   for (const [k, v] of Object.entries(rest)) {
-    if (v === null) delete (next as unknown as Record<string, unknown>)[k];
-    else (next as unknown as Record<string, unknown>)[k] = v;
+    if (v === null) delete bag[k];
+    else bag[k] = v;
   }
   if (stage === "now") {
     next.workedAt = iso(0);
@@ -231,11 +331,10 @@ export const previewText = async (text: string): Promise<Preview> => {
   const env = JSON.parse(text) as { project: { id: string } & Patch };
   const { id, ...patch } = env.project;
   const before = projects.find((p) => p.id === id);
+  const bag = before as unknown as Record<string, unknown> | undefined;
   const changes = Object.keys(patch).map((k) => ({
     field: k,
-    before: before
-      ? String((before as unknown as Record<string, unknown>)[k] ?? "") || undefined
-      : undefined,
+    before: bag ? String(bag[k] ?? "") || undefined : undefined,
     after: String((patch as Record<string, unknown>)[k]),
   }));
   return {
@@ -250,5 +349,5 @@ export const applyText = async (text: string): Promise<ApplyResult> => {
   const env = JSON.parse(text) as { op: string; project: { id: string } & Patch };
   const { id, ...patch } = env.project;
   if (env.op === "archive") patch.archived = true;
-  return { view: view(merge(id, patch)), sync: ok };
+  return { view: view(merge(id, patch, env.op === "replace")), sync: ok };
 };

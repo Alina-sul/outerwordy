@@ -21,6 +21,10 @@ pub struct Config {
     pub text_scale: f32,
     /// 0–100: how far secondary text sits from the background. Higher is brighter.
     pub contrast: u8,
+    /// Folders scanned for git repos that are not projects yet.
+    pub scan_roots: Vec<PathBuf>,
+    /// Repo paths the user said to leave alone.
+    pub excluded_paths: Vec<String>,
 }
 
 impl Default for Config {
@@ -34,6 +38,8 @@ impl Default for Config {
             theme: "auto".into(),
             text_scale: 1.0,
             contrast: 60,
+            scan_roots: vec![home.join("private-projects")],
+            excluded_paths: vec![],
         }
     }
 }

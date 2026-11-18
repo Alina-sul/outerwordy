@@ -19,6 +19,15 @@
     <span>{t("review")}</span>
     {#if field.review.length}<i class="dot"></i>{/if}
   </button>
+  {#if field.candidates.length}
+    <button
+      class="pixel"
+      class:on={field.view === "discover"}
+      onclick={() => field.show("discover")}
+    >
+      <span>{t("discover")}</span><span class="mono">{field.candidates.length}</span>
+    </button>
+  {/if}
   <button class="pixel" class:on={field.view === "list"} onclick={() => field.show("list")}>
     <span>{t("list")}</span><kbd>⌘L</kbd>
   </button>

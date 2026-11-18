@@ -1,8 +1,19 @@
 import * as api from "$lib/api";
 import { i18n } from "$lib/i18n/index.svelte";
-import type { Config, Patch, ProjectView, ReviewItem, Stage, SyncReport } from "$lib/types";
+import type {
+  Candidate,
+  Config,
+  GhUser,
+  Patch,
+  Presence,
+  Project,
+  ProjectView,
+  ReviewItem,
+  Stage,
+  SyncReport,
+} from "$lib/types";
 
-export type View = "field" | "open" | "review" | "paste" | "list" | "settings";
+export type View = "field" | "open" | "review" | "paste" | "list" | "settings" | "discover";
 
 /** Everything the window shows, and the actions that change it. One write path: `patch`. */
 class FieldStore {
@@ -10,6 +21,12 @@ class FieldStore {
   warnings = $state<string[]>([]);
   config = $state<Config | null>(null);
   hasRemote = $state(false);
+  me = $state<GhUser | null>(null);
+  people = $state<GhUser[]>([]);
+  candidates = $state<Candidate[]>([]);
+  presence = $state<Presence[]>([]);
+  /** `all`, or one login: only projects that person owns or collaborates on. */
+  who = $state<string>("all");
   loading = $state(true);
   stage = $state<Stage>("now");
   view = $state<View>("field");
@@ -18,15 +35,23 @@ class FieldStore {
   toast = $state<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /** The people filter applied. */
+  get visible(): ProjectView[] {
+    if (this.who === "all") return this.projects;
+    return this.projects.filter(
+      (p) => p.project.owner === this.who || p.project.collaborators.includes(this.who),
+    );
+  }
+
   byStage(stage: Stage): ProjectView[] {
-    return this.projects
+    return this.visible
       .filter((p) => p.stage === stage)
       .sort((a, b) => lastTouch(b).localeCompare(lastTouch(a)));
   }
 
   counts(): Record<Stage, number> {
     const c: Record<Stage, number> = { now: 0, blocked: 0, ideas: 0, shelf: 0 };
-    for (const p of this.projects) c[p.stage]++;
+    for (const p of this.visible) c[p.stage]++;
     return c;
   }
 
@@ -41,6 +66,10 @@ class FieldStore {
       this.warnings = f.warnings;
       this.config = f.config;
       this.hasRemote = f.hasRemote;
+      this.me = f.me ?? null;
+      this.people = f.people;
+      this.candidates = f.candidates;
+      this.presence = f.presence;
       this.applyConfig(f.config);
       this.review = await api.loadReview();
     } catch (e) {
@@ -79,7 +108,7 @@ class FieldStore {
   async patch(id: string, patch: Patch): Promise<boolean> {
     try {
       const r = await api.patchProject(id, patch);
-      this.replace(r.view);
+      this.swap(r.view);
       this.reportSync(r.sync);
       this.review = await api.loadReview();
       return true;
@@ -92,12 +121,55 @@ class FieldStore {
   async applyText(text: string): Promise<boolean> {
     try {
       const r = await api.applyText(text, "paste");
-      this.replace(r.view);
+      this.swap(r.view);
       this.reportSync(r.sync);
       return true;
     } catch (e) {
       this.say(String(e));
       return false;
+    }
+  }
+
+  /** Pulls plan numbers from GitHub (slow), then reloads so progress and creatures update. */
+  async refreshGithub(): Promise<void> {
+    try {
+      const plans = await api.refreshGithub();
+      if (Object.keys(plans).length) await this.load();
+    } catch (e) {
+      this.say(String(e));
+    }
+  }
+
+  async replace(p: Project): Promise<boolean> {
+    try {
+      const r = await api.replaceProject(p);
+      this.swap(r.view);
+      this.reportSync(r.sync);
+      return true;
+    } catch (e) {
+      this.say(String(e));
+      return false;
+    }
+  }
+
+  async addCandidate(path: string): Promise<void> {
+    try {
+      const r = await api.addCandidate(path);
+      this.swap(r.view);
+      this.candidates = this.candidates.filter((c) => c.path !== path);
+      this.reportSync(r.sync);
+      this.openProject(r.view.project.id);
+    } catch (e) {
+      this.say(String(e));
+    }
+  }
+
+  async excludePath(path: string): Promise<void> {
+    try {
+      this.config = await api.excludePath(path);
+      this.candidates = this.candidates.filter((c) => c.path !== path);
+    } catch (e) {
+      this.say(String(e));
     }
   }
 
@@ -129,7 +201,7 @@ class FieldStore {
     }
   }
 
-  private replace(v: ProjectView): void {
+  private swap(v: ProjectView): void {
     const i = this.projects.findIndex((p) => p.project.id === v.project.id);
     if (i >= 0) this.projects[i] = v;
     else this.projects = [...this.projects, v];

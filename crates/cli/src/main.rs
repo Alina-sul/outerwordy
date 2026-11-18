@@ -5,6 +5,7 @@ use std::io::Read;
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::Utc;
 use ow_core::{derive_stage, sigil, Config, Envelope, Project, SessionScanner, Stage, StageInput, Store};
+use ow_core::{discover, github, repo};
 
 const HELP: &str = "ow — outerwordy from the terminal
 
@@ -19,6 +20,10 @@ const HELP: &str = "ow — outerwordy from the terminal
   ow pin <id> [--off]                                  keep in Now
   ow archive <id>                                      drop it from every screen
   ow sync                                              pull, commit, push the data repo
+  ow discover                                          git repos under the scan roots that are not projects yet
+  ow add <path>                                        make a project from a local repo
+  ow exclude <path>                                    never offer this repo again
+  ow refresh [id]                                      pull plan progress from GitHub into the cache
   ow config [--lang en|he] [--terminal terminal|iterm|ghostty] [--theme auto|dark|light]
 ";
 
@@ -113,6 +118,16 @@ fn run() -> Result<()> {
             report(store.sync("ow: sync"));
             Ok(())
         }
+        "discover" => discover_cmd(&store, &config),
+        "add" => add_cmd(args.pos(1)?, &store, &config),
+        "exclude" => {
+            let mut c = config.clone();
+            c.excluded_paths.push(args.pos(1)?.to_owned());
+            c.save()?;
+            println!("excluded {}", args.pos(1)?);
+            Ok(())
+        }
+        "refresh" => refresh_cmd(args.positional.get(1).map(String::as_str), &store),
         other => bail!("unknown command `{other}`\n\n{HELP}"),
     }
 }
@@ -169,7 +184,47 @@ fn dirs_home() -> Option<std::path::PathBuf> {
 
 fn stage_of(p: &Project, scanner: &SessionScanner) -> Stage {
     let last_session_at = p.local_path.as_deref().and_then(|lp| scanner.last_activity(lp));
-    derive_stage(p, StageInput { last_session_at, now: None })
+    let last_commit_at = p.local_path.as_deref().and_then(repo::inspect).and_then(|r| r.last_commit_at);
+    derive_stage(p, StageInput { last_session_at, last_commit_at, now: None })
+}
+
+fn discover_cmd(store: &Store, config: &Config) -> Result<()> {
+    let (projects, _) = store.load_all()?;
+    let known: Vec<String> = projects.iter().filter_map(|p| p.local_path.clone()).collect();
+    for c in discover::scan(&config.scan_roots, &known, &config.excluded_paths) {
+        println!("{:<28} {:<12} {:>4} commits  {}", c.path, c.info.suggested_domain.as_str(), c.info.commits, c.info.readme.clone().unwrap_or_default().chars().take(60).collect::<String>());
+    }
+    Ok(())
+}
+
+fn add_cmd(path: &str, store: &Store, config: &Config) -> Result<()> {
+    let info = repo::inspect(path).ok_or_else(|| anyhow!("{path} is not a git repo"))?;
+    let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let id = discover::slugify(&name);
+    let text = serde_json::json!({ "schema": ow_core::SCHEMA, "op": "upsert", "project": {
+        "id": id, "title": name, "domain": info.suggested_domain, "description": info.readme,
+        "repo": info.slug, "localPath": repo::contract_home(&repo::expand_home(path)) } }).to_string();
+    let env = Envelope::parse(&text)?;
+    let p = ow_core::apply_envelope(store.load(&id)?.as_ref(), &env, &config.user, "cli")?;
+    store.save(&p)?;
+    report(store.sync(&format!("{id}: added from local repo")));
+    println!("added {id}");
+    Ok(())
+}
+
+fn refresh_cmd(only: Option<&str>, store: &Store) -> Result<()> {
+    let (projects, _) = store.load_all()?;
+    let mut cache = ow_core::cache::Cache::load();
+    for p in projects.iter().filter(|p| only.is_none_or(|o| o == p.id)) {
+        let slug = p.repo.clone().or_else(|| p.local_path.as_deref().and_then(repo::inspect).and_then(|r| r.slug));
+        let Some(slug) = slug else { continue };
+        match github::plan(&slug) {
+            Some(plan) => { cache.put(&format!("plan:{slug}"), &plan); println!("{:<22} {} / {} · {} open PRs", p.id, plan.done, plan.total, plan.open_prs); }
+            None => println!("{:<22} (no GitHub access for {slug})", p.id),
+        }
+    }
+    cache.save();
+    Ok(())
 }
 
 fn list(args: &Args, store: &Store) -> Result<()> {
@@ -215,7 +270,7 @@ fn show(id: &str, store: &Store) -> Result<()> {
     let p = store.load(id)?.ok_or_else(|| anyhow!("no project `{id}`"))?;
     let scanner = SessionScanner::default();
     let stage = stage_of(&p, &scanner);
-    println!("{}", ow_core::sigil::ascii(&sigil(&p.id, p.domain), p.progress()));
+    println!("{}", ow_core::sigil::ascii(&sigil(&p.id, p.domain), p.progress(None)));
     println!("\n{}  ·  {}  ·  {}", p.title.to_uppercase(), p.domain.as_str(), stage.as_str());
     if let Some(n) = &p.next { println!("next: {n}"); }
     if let Some(w) = &p.waiting_on { println!("waiting on: {w}"); }
@@ -225,7 +280,10 @@ fn show(id: &str, store: &Store) -> Result<()> {
             println!("  {} {} {}", if s.running { "●" } else { " " }, s.last_at.format("%b %d %H:%M"), s.title.clone().unwrap_or_default());
         }
     }
-    if !p.questions.is_empty() { println!("questions:"); for q in &p.questions { println!("  ? {q}"); } }
+    if let Some(d) = &p.description { println!("\n{d}"); }
+    if let Some(r) = p.local_path.as_deref().and_then(repo::inspect) {
+        println!("repo: {} · {} commits · {}", r.branch.unwrap_or_default(), r.commits, r.last_commit.unwrap_or_default());
+    }
     if !p.decisions.is_empty() { println!("decisions:"); for d in &p.decisions { println!("  {} {} ({})", d.date, d.text, d.by); } }
     Ok(())
 }

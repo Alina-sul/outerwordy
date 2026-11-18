@@ -9,7 +9,7 @@ plus the `ow` CLI, sharing one core crate. The data is a separate private git re
 | What | Command |
 | --- | --- |
 | Core tests | `cargo test -q -p ow-core` |
-| CLI | `cargo run -q -p ow -- <args>` or `target/debug/ow` |
+| CLI | `cargo run -q -p ow -- <args>` or `target/debug/ow` (`list`, `show`, `paste`, `touch`, `wait`, `ship`, `discover`, `add`, `refresh`) |
 | Front-end types + lint | `cd apps/desktop && pnpm check` |
 | Format | `cd apps/desktop && pnpm format` |
 | Run the app | `cd apps/desktop && pnpm tauri dev` |
@@ -30,6 +30,9 @@ docs/            DECISIONS.md, the design page export
 - **Stage is derived, never stored.** `shelvedAt` → shelf, `waitingOn` → blocked, pinned or work in
   the last 7 days (`workedAt`, or a Claude session for `localPath`) → now, else ideas. Changing
   this lives in `crates/core/src/stage.rs` only.
+- **Stage inputs come from the machine.** Claude sessions (`sessions.rs`), the local repo
+  (`repo.rs`: commits, README, PLAN.md) and GitHub through `gh` (`github.rs`, cached in
+  `cache.rs`). ChatGPT input is optional.
 - **One write path.** Every change, from a ChatGPT paste to a pin toggle in the window, is an
   `outerwordy/v1` envelope merged by `crates/core/src/patch.rs`. Do not write project files
   any other way.

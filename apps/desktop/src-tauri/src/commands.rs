@@ -1,8 +1,15 @@
 //! Commands the window calls. Each one is a thin translation to the core; errors become strings.
 
-use chrono::{DateTime, Utc};
+use std::collections::HashMap;
+
+use chrono::{DateTime, Duration, Utc};
+use ow_core::cache::Cache;
+use ow_core::discover::{self, Candidate};
+use ow_core::github::{self, GhUser};
+use ow_core::presence::{self, Presence};
+use ow_core::repo::{self, RepoInfo};
 use ow_core::sessions::running_claudes;
-use ow_core::{derive_stage, sigil, Cell, Config, Envelope, Preview, Project, Session, SessionScanner, Stage, StageInput, Store, SyncReport, NOW_WINDOW_DAYS};
+use ow_core::{derive_stage, sigil, Cell, Config, Envelope, Plan, Preview, Project, Session, SessionScanner, Stage, StageInput, Store, SyncReport, NOW_WINDOW_DAYS};
 use serde::Serialize;
 use tauri::State;
 
@@ -24,6 +31,12 @@ pub struct ProjectView {
     pub sessions: Vec<Session>,
     pub live: bool,
     pub last_session_at: Option<DateTime<Utc>>,
+    pub repo: Option<RepoInfo>,
+    /// Plan from GitHub (cached), else from docs/PLAN.md, else what the record says.
+    pub plan: Option<Plan>,
+    pub plan_source: Option<String>,
+    /// Other people with a running session on this project right now.
+    pub live_others: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -33,6 +46,10 @@ pub struct Field {
     pub warnings: Vec<String>,
     pub config: Config,
     pub has_remote: bool,
+    pub me: Option<GhUser>,
+    pub people: Vec<GhUser>,
+    pub candidates: Vec<Candidate>,
+    pub presence: Vec<Presence>,
 }
 
 #[derive(Serialize)]
@@ -60,22 +77,49 @@ fn store(state: &State<AppState>) -> Store {
     Store::open(config(state).data_dir)
 }
 
-fn view(p: Project, scanner: &SessionScanner, running: &[ow_core::sessions::RunningClaude]) -> ProjectView {
-    let sessions: Vec<Session> = p
-        .local_path
-        .as_deref()
-        .map(|lp| scanner.sessions_for(lp, running))
-        .unwrap_or_default();
+fn slug_of(p: &Project, repo: Option<&RepoInfo>) -> Option<String> {
+    p.repo.clone().or_else(|| repo.and_then(|r| r.slug.clone()))
+}
+
+struct Ctx<'a> {
+    scanner: &'a SessionScanner,
+    running: &'a [ow_core::sessions::RunningClaude],
+    cache: &'a Cache,
+    presence: &'a [Presence],
+    me: Option<&'a str>,
+}
+
+fn view(p: Project, ctx: &Ctx) -> ProjectView {
+    let sessions: Vec<Session> = p.local_path.as_deref().map(|lp| ctx.scanner.sessions_for(lp, ctx.running)).unwrap_or_default();
     let last_session_at = sessions.first().map(|s| s.last_at);
     let live = sessions.iter().any(|s| s.running);
-    let stage = derive_stage(&p, StageInput { last_session_at, now: None });
+    let repo = p.local_path.as_deref().and_then(repo::inspect);
+    let last_commit_at = repo.as_ref().and_then(|r| r.last_commit_at);
+    let stage = derive_stage(&p, StageInput { last_session_at, last_commit_at, now: None });
+    let gh_plan: Option<Plan> = slug_of(&p, repo.as_ref()).and_then(|s| ctx.cache.get_stale(&format!("plan:{s}")));
+    let (plan, plan_source) = match (gh_plan, repo.as_ref().and_then(|r| r.plan_md), p.plan) {
+        (Some(g), _, _) => (Some(g), Some("github".to_owned())),
+        (None, Some(m), _) => (Some(m), Some("plan.md".to_owned())),
+        (None, None, Some(r)) => (Some(r), Some("record".to_owned())),
+        _ => (None, None),
+    };
+    let live_others = ctx
+        .presence
+        .iter()
+        .filter(|pr| pr.project.as_deref() == Some(p.id.as_str()) && Some(pr.login.as_str()) != ctx.me && Utc::now() - pr.at < Duration::hours(2))
+        .map(|pr| pr.login.clone())
+        .collect();
     ProjectView {
-        progress: p.progress(),
+        progress: p.progress(plan),
         cells: sigil(&p.id, p.domain),
         sessions: sessions.into_iter().take(6).collect(),
         live,
         last_session_at,
         stage,
+        repo,
+        plan,
+        plan_source,
+        live_others,
         project: p,
     }
 }
@@ -88,12 +132,81 @@ fn load_field(state: State<AppState>) -> CmdResult<Field> {
     let (projects, warnings) = store.load_all().map_err(err)?;
     let scanner = SessionScanner::default();
     let running = running_claudes();
-    let projects = projects
+    let mut cache = Cache::load();
+    let me: Option<GhUser> = cache.get("me", Duration::hours(12)).or_else(|| {
+        let u = github::me();
+        if let Some(u) = &u { cache.put("me", u); }
+        u
+    });
+    let presence_all = presence::read_all(store.root());
+    let ctx = Ctx { scanner: &scanner, running: &running, cache: &cache, presence: &presence_all, me: me.as_ref().map(|m| m.login.as_str()) };
+    let views: Vec<ProjectView> = projects.into_iter().filter(|p| !p.archived).map(|p| view(p, &ctx)).collect();
+
+    // Everyone named on any project, with avatars when GitHub knows them.
+    let mut logins: Vec<String> = views.iter().flat_map(|v| std::iter::once(v.project.owner.clone()).chain(v.project.collaborators.clone())).collect();
+    logins.sort();
+    logins.dedup();
+    let people: Vec<GhUser> = logins
         .into_iter()
-        .filter(|p| !p.archived)
-        .map(|p| view(p, &scanner, &running))
+        .map(|login| {
+            cache.get(&format!("user:{login}"), Duration::days(7)).unwrap_or_else(|| {
+                let u = github::user(&login).unwrap_or(GhUser { login: login.clone(), avatar_url: String::new() });
+                cache.put(&format!("user:{login}"), &u);
+                u
+            })
+        })
         .collect();
-    Ok(Field { projects, warnings, has_remote: store.has_remote(), config: cfg })
+
+    let known: Vec<String> = views.iter().filter_map(|v| v.project.local_path.clone()).collect();
+    let candidates = discover::scan(&cfg.scan_roots, &known, &cfg.excluded_paths);
+
+    // My presence: the project with a live session, if any. Written only when it changes.
+    let login = me.as_ref().map(|m| m.login.clone()).unwrap_or_else(|| cfg.user.clone());
+    let live_project = views.iter().find(|v| v.live).map(|v| v.project.id.clone());
+    let machine = std::env::var("HOSTNAME").ok().or_else(|| hostname()).unwrap_or_default();
+    if presence::write(store.root(), &Presence { login: login.clone(), at: Utc::now(), project: live_project, machine }) {
+        store.sync("presence");
+    }
+    cache.save();
+    Ok(Field {
+        projects: views,
+        warnings,
+        has_remote: store.has_remote(),
+        config: cfg,
+        me,
+        people,
+        candidates,
+        presence: presence_all.into_iter().filter(|p| p.login != login).collect(),
+    })
+}
+
+fn hostname() -> Option<String> {
+    let out = std::process::Command::new("hostname").arg("-s").output().ok()?;
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+}
+
+/// Fetches plan progress from GitHub for every project with a repo. Slow; the window calls it
+/// after first paint and again every few minutes.
+#[tauri::command]
+fn refresh_github(state: State<AppState>) -> CmdResult<HashMap<String, Plan>> {
+    let (projects, _) = store(&state).load_all().map_err(err)?;
+    let mut cache = Cache::load();
+    let mut out = HashMap::new();
+    for p in projects.iter().filter(|p| !p.archived) {
+        let repo = p.local_path.as_deref().and_then(repo::inspect);
+        let Some(slug) = slug_of(p, repo.as_ref()) else { continue };
+        let key = format!("plan:{slug}");
+        let plan = match cache.get::<Plan>(&key, Duration::minutes(10)) {
+            Some(plan) => plan,
+            None => match github::plan(&slug) {
+                Some(plan) => { cache.put(&key, &plan); plan }
+                None => continue,
+            },
+        };
+        out.insert(p.id.clone(), plan);
+    }
+    cache.save();
+    Ok(out)
 }
 
 #[tauri::command]
@@ -105,7 +218,7 @@ fn preview(state: State<AppState>, text: String) -> CmdResult<Preview> {
 }
 
 /// Applies an envelope and syncs. The window builds envelopes for its own edits too (pin,
-/// ship, waiting on, next), so there is exactly one write path.
+/// ship, waiting on, next, the details form, the raw editor), so there is exactly one write path.
 #[tauri::command]
 fn apply(state: State<AppState>, text: String, via: Option<String>) -> CmdResult<ApplyResult> {
     let cfg = config(&state);
@@ -118,7 +231,31 @@ fn apply(state: State<AppState>, text: String, via: Option<String>) -> CmdResult
     let fields = pv.changes.iter().map(|c| c.field.as_str()).collect::<Vec<_>>().join(", ");
     let sync = store.sync(&format!("{id}: {}", if fields.is_empty() { "touched".into() } else { fields }));
     let scanner = SessionScanner::default();
-    Ok(ApplyResult { view: view(pv.project, &scanner, &running_claudes()), sync })
+    let cache = Cache::load();
+    let presence_all = presence::read_all(store.root());
+    let ctx = Ctx { scanner: &scanner, running: &running_claudes(), cache: &cache, presence: &presence_all, me: None };
+    Ok(ApplyResult { view: view(pv.project, &ctx), sync })
+}
+
+/// Creates a project from a discovered repo, filled from what the repo says about itself.
+#[tauri::command]
+fn add_candidate(state: State<AppState>, path: String) -> CmdResult<ApplyResult> {
+    let info = repo::inspect(&path).ok_or("not a git repo")?;
+    let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let text = serde_json::json!({ "schema": ow_core::SCHEMA, "op": "upsert", "project": {
+        "id": discover::slugify(&name), "title": name, "domain": info.suggested_domain,
+        "description": info.readme, "repo": info.slug, "localPath": path } })
+    .to_string();
+    apply(state, text, Some("app".into()))
+}
+
+#[tauri::command]
+fn exclude_path(state: State<AppState>, path: String) -> CmdResult<Config> {
+    let mut cfg = config(&state);
+    if !cfg.excluded_paths.contains(&path) {
+        cfg.excluded_paths.push(path);
+    }
+    save_config(state, cfg)
 }
 
 #[tauri::command]
@@ -131,11 +268,16 @@ fn continue_in_terminal(state: State<AppState>, id: String, session: Option<Stri
     let cfg = config(&state);
     let p = store(&state).load(&id).map_err(err)?.ok_or_else(|| format!("no project {id}"))?;
     let dir = p.local_path.ok_or("this project has no local path yet")?;
-    let dir = match (dir.strip_prefix("~/"), dirs::home_dir()) {
-        (Some(rest), Some(home)) => home.join(rest).to_string_lossy().into_owned(),
-        _ => dir,
-    };
+    let dir = repo::expand_home(&dir).to_string_lossy().into_owned();
     ow_core::terminal::open(cfg.terminal, &dir, &ow_core::terminal::claude_command(session.as_deref())).map_err(err)
+}
+
+/// Shows a local path in Finder.
+#[tauri::command]
+fn reveal(path: String) -> CmdResult<()> {
+    let dir = repo::expand_home(&path);
+    std::process::Command::new("open").arg(dir).status().map_err(err)?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -153,7 +295,8 @@ fn review(state: State<AppState>) -> CmdResult<Vec<ReviewItem>> {
     let mut items = Vec::new();
     for p in projects.into_iter().filter(|p| !p.archived) {
         let last_session_at = p.local_path.as_deref().and_then(|lp| scanner.last_activity(lp));
-        let stage = derive_stage(&p, StageInput { last_session_at, now: None });
+        let last_commit_at = p.local_path.as_deref().and_then(repo::inspect).and_then(|r| r.last_commit_at);
+        let stage = derive_stage(&p, StageInput { last_session_at, last_commit_at, now: None });
         match stage {
             Stage::Blocked => {
                 let since = p.waiting_since.or(p.touched.as_ref().map(|t| t.at)).unwrap_or(now);
@@ -164,7 +307,7 @@ fn review(state: State<AppState>) -> CmdResult<Vec<ReviewItem>> {
             }
             Stage::Now if p.next.is_none() => items.push(ReviewItem { id: p.id.clone(), kind: "no-next".into(), days: 0 }),
             Stage::Ideas => {
-                let last = [p.worked_at, last_session_at].into_iter().flatten().max();
+                let last = [p.worked_at, last_session_at, last_commit_at].into_iter().flatten().max();
                 if let Some(last) = last {
                     let days = (now - last).num_days();
                     if days > NOW_WINDOW_DAYS && days <= NOW_WINDOW_DAYS + 7 {
@@ -179,5 +322,5 @@ fn review(state: State<AppState>) -> CmdResult<Vec<ReviewItem>> {
 }
 
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![load_field, preview, apply, sync, continue_in_terminal, save_config, review]
+    tauri::generate_handler![load_field, refresh_github, preview, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review]
 }

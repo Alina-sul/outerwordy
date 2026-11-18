@@ -49,10 +49,14 @@ pub struct Decision {
     pub by: String,
 }
 
+/// Something the project leans on: a URL or a path on this machine.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Link {
+pub struct Resource {
     pub label: String,
-    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
 }
 
 /// The last time anyone edited the record, and how.
@@ -71,6 +75,9 @@ pub struct Project {
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub one_liner: Option<String>,
+    /// A few paragraphs: what it is, why, how far. Markdown-ish plain text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     pub domain: Domain,
     pub owner: String,
     #[serde(default)]
@@ -93,15 +100,13 @@ pub struct Project {
     #[serde(default)]
     pub archived: bool,
     #[serde(default)]
-    pub questions: Vec<String>,
-    #[serde(default)]
     pub decisions: Vec<Decision>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repo: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local_path: Option<String>,
-    #[serde(default)]
-    pub links: Vec<Link>,
+    #[serde(default, alias = "links")]
+    pub resources: Vec<Resource>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -109,7 +114,7 @@ pub struct Project {
     /// Last time real work happened: a Claude session, a commit, or `ow touch`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worked_at: Option<DateTime<Utc>>,
-    /// Plan progress as closed / total issues, refreshed from GitHub when available.
+    /// Plan progress typed in by hand or by an assistant. GitHub, when linked, overrides it at runtime.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<Plan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -119,20 +124,25 @@ pub struct Project {
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct Plan {
     pub done: u32,
     pub total: u32,
+    #[serde(default)]
+    pub open_prs: u32,
+    #[serde(default)]
+    pub merged_prs: u32,
 }
 
 impl Project {
-    /// Fraction of the creature revealed: plan progress when known, 1.0 on the shelf, else 0.
-    pub fn progress(&self) -> f32 {
+    /// Fraction of the creature revealed: 1.0 on the shelf, else `plan` progress (GitHub's when given).
+    pub fn progress(&self, github_plan: Option<Plan>) -> f32 {
         if self.shelved_at.is_some() {
             return 1.0;
         }
-        match self.plan {
-            Some(Plan { done, total }) if total > 0 => (done as f32 / total as f32).clamp(0.0, 1.0),
+        match github_plan.or(self.plan) {
+            Some(Plan { done, total, .. }) if total > 0 => (done as f32 / total as f32).clamp(0.0, 1.0),
             _ => 0.0,
         }
     }

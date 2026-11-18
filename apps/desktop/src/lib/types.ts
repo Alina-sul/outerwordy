@@ -31,15 +31,57 @@ export interface Decision {
   by: string;
 }
 
-export interface Link {
+export interface Resource {
   label: string;
-  url: string;
+  url?: string;
+  path?: string;
+}
+
+export interface Plan {
+  done: number;
+  total: number;
+  openPrs: number;
+  mergedPrs: number;
+}
+
+export interface RepoInfo {
+  path: string;
+  branch?: string;
+  lastCommitAt?: string;
+  lastCommit?: string;
+  slug?: string;
+  readme?: string;
+  hasClaudeMd: boolean;
+  hasPlan: boolean;
+  planMd?: Plan;
+  commits: number;
+  dirty: boolean;
+  suggestedDomain: Domain;
+}
+
+export interface Candidate {
+  path: string;
+  name: string;
+  info: RepoInfo;
+}
+
+export interface GhUser {
+  login: string;
+  avatarUrl: string;
+}
+
+export interface Presence {
+  login: string;
+  at: string;
+  project?: string;
+  machine: string;
 }
 
 export interface Project {
   id: string;
   title: string;
   oneLiner?: string;
+  description?: string;
   domain: Domain;
   owner: string;
   collaborators: string[];
@@ -49,15 +91,14 @@ export interface Project {
   shelvedAt?: string;
   pinned: boolean;
   archived: boolean;
-  questions: string[];
   decisions: Decision[];
   repo?: string;
   localPath?: string;
-  links: Link[];
+  resources: Resource[];
   tags: string[];
   effort?: string;
   workedAt?: string;
-  plan?: { done: number; total: number };
+  plan?: Plan;
   touched?: { at: string; by: string; via: string };
 }
 
@@ -77,6 +118,10 @@ export interface ProjectView {
   sessions: Session[];
   live: boolean;
   lastSessionAt?: string;
+  repo?: RepoInfo;
+  plan?: Plan;
+  planSource?: "github" | "plan.md" | "record";
+  liveOthers: string[];
 }
 
 export interface Config {
@@ -87,6 +132,8 @@ export interface Config {
   theme: Theme;
   textScale: number;
   contrast: number;
+  scanRoots: string[];
+  excludedPaths: string[];
 }
 
 export interface Field {
@@ -94,6 +141,10 @@ export interface Field {
   warnings: string[];
   config: Config;
   hasRemote: boolean;
+  me?: GhUser;
+  people: GhUser[];
+  candidates: Candidate[];
+  presence: Presence[];
 }
 
 export interface Change {
@@ -131,3 +182,4 @@ export interface ReviewItem {
 
 /** Fields a patch may carry; `null` clears one. `stage` is a hint the core translates into facts. */
 export type Patch = { [K in keyof Omit<Project, "id">]?: Project[K] | null } & { stage?: Stage };
+export type Op = "upsert" | "archive" | "replace";

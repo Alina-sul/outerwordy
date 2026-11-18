@@ -14,13 +14,13 @@ One envelope for ChatGPT, Claude and the `ow` CLI. Paste it in the app (⌘V) or
     "domain": "electronics",
     "owner": "dorefraim-dev",
     "collaborators": ["Alina-sul"],
+    "description": "Why, what, how far. A few paragraphs are fine.",
     "next": "Order the DAC and op-amps from Mouser",
     "waitingOn": "parts order",
-    "questions": ["12-bit DAC enough for 1V/oct?"],
     "decisions": [{ "date": "2026-11-12", "text": "MCP4728 over SPI DAC", "by": "chatgpt" }],
     "repo": "dorefraim-dev/cv-expander",
     "localPath": "~/projects/cv-expander",
-    "links": [{ "label": "Schematic", "url": "https://…" }],
+    "resources": [{ "label": "Schematic", "url": "https://…" }, { "label": "KiCad files", "path": "~/hw/cv-expander" }],
     "tags": ["kicad", "deluge"],
     "effort": "weeks"
   }
@@ -30,7 +30,8 @@ One envelope for ChatGPT, Claude and the `ow` CLI. Paste it in the app (⌘V) or
 - `op`: `upsert` or `archive` (drop from every screen, keep in history).
 - `domain`: software | music | electronics | web | hardware | design | learning. Decides the creature's species and colour.
 - `stage` may be sent as a hint: `now` sets `workedAt` to now and clears the block; `blocked` needs `waitingOn`; `ideas` clears block and pin; `shelf` sets `shelvedAt` to today. It is never stored.
-- Merge rules: scalars replace, `null` clears; `questions`, `tags`, `links` union by value; `decisions` append, duplicates by date and text ignored; unknown fields are kept.
+- `op`: `upsert` merges, `archive` drops, `replace` stores the record exactly as given (the raw editor).
+- Merge rules: scalars replace, `null` clears; `tags` and `resources` union by value (`links` is accepted as an alias); `decisions` append, duplicates by date and text ignored; unknown fields are kept.
 - An unknown `id` creates a project only when `title` and `domain` are present.
 - `id` is a lowercase slug and seeds the creature, so renaming `title` never changes the picture.
 
@@ -47,6 +48,13 @@ localPath. No prose after the block.
 ```
 
 Hebrew mode appends: write `next`, `questions` and `decisions` in Hebrew; keep ids and enums English.
+
+## ChatGPT is optional
+
+Most of a project is read from the machine, not typed: the local repo gives branch, last commit,
+commit count, README summary and a domain guess; `docs/PLAN.md` checkboxes and GitHub issues give
+plan progress; Claude sessions and commits decide Now. `ow discover` (or the Found screen) lists
+repos that are not projects yet; `ow add <path>` turns one into a project.
 
 ## From Claude Code
 

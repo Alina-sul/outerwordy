@@ -39,6 +39,8 @@ impl Stage {
 pub struct StageInput {
     /// Most recent Claude session activity for the project's local path.
     pub last_session_at: Option<DateTime<Utc>>,
+    /// Most recent commit in the local repo.
+    pub last_commit_at: Option<DateTime<Utc>>,
     /// Now, injectable for tests.
     pub now: Option<DateTime<Utc>>,
 }
@@ -56,7 +58,7 @@ pub fn derive_stage(p: &Project, input: StageInput) -> Stage {
     let now = input.now.unwrap_or_else(Utc::now);
     let window = now - Duration::days(NOW_WINDOW_DAYS);
     let recent = |t: Option<DateTime<Utc>>| t.is_some_and(|t| t >= window);
-    if recent(p.worked_at) || recent(input.last_session_at) {
+    if recent(p.worked_at) || recent(input.last_session_at) || recent(input.last_commit_at) {
         Stage::Now
     } else {
         Stage::Ideas
@@ -83,11 +85,11 @@ mod tests {
             shelved_at: None,
             pinned: false,
             archived: false,
-            questions: vec![],
+            description: None,
             decisions: vec![],
             repo: None,
             local_path: None,
-            links: vec![],
+            resources: vec![],
             tags: vec![],
             effort: None,
             worked_at: None,
@@ -118,7 +120,7 @@ mod tests {
     #[test]
     fn session_counts_as_work() {
         let p = project();
-        let input = StageInput { last_session_at: Some(at(19)), now: Some(at(20)) };
+        let input = StageInput { last_session_at: Some(at(19)), now: Some(at(20)), ..Default::default() };
         assert_eq!(derive_stage(&p, input), Stage::Now);
     }
 

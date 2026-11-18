@@ -5,9 +5,14 @@
 //! merges patches from ChatGPT or Claude, grows the pixel creature for each project and reads
 //! Claude Code session transcripts from the local machine.
 
+pub mod cache;
 pub mod config;
+pub mod discover;
+pub mod github;
 pub mod model;
 pub mod patch;
+pub mod presence;
+pub mod repo;
 pub mod sessions;
 pub mod sigil;
 pub mod stage;
@@ -15,7 +20,7 @@ pub mod store;
 pub mod terminal;
 
 pub use config::Config;
-pub use model::{Decision, Domain, Link, Project, Touch};
+pub use model::{Decision, Domain, Plan, Project, Resource, Touch};
 pub use patch::{apply_envelope, preview_envelope, Change, Envelope, Op, Preview};
 pub use sessions::{Session, SessionScanner};
 pub use sigil::{sigil, Cell};

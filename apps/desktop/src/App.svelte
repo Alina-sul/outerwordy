@@ -3,7 +3,6 @@
   import { field } from "$lib/stores/field.svelte";
   import { t } from "$lib/i18n/index.svelte";
   import { STAGES } from "$lib/types";
-  import { initial } from "$lib/format";
   import Rail from "$lib/components/Rail.svelte";
   import StageScreen from "$lib/components/StageScreen.svelte";
   import OpenProject from "$lib/components/OpenProject.svelte";
@@ -12,15 +11,11 @@
   import Settings from "$lib/components/Settings.svelte";
   import PasteSheet from "$lib/components/PasteSheet.svelte";
   import Jump from "$lib/components/Jump.svelte";
+  import Discover from "$lib/components/Discover.svelte";
+  import Avatar from "$lib/components/Avatar.svelte";
 
   let overlay = $state<"paste" | "jump" | null>(null);
   let review = $state<Review | null>(null);
-
-  const people = $derived(
-    [
-      ...new Set(field.projects.flatMap((p) => [p.project.owner, ...p.project.collaborators])),
-    ].sort(),
-  );
 
   /** Browser mode only: `#view=open&id=partgeist&stage=ideas&lang=he&theme=light` for screenshots. */
   async function applyHash() {
@@ -44,13 +39,18 @@
   }
 
   onMount(() => {
-    field.load().then(applyHash);
+    field
+      .load()
+      .then(applyHash)
+      .then(() => field.refreshGithub());
     // Sessions change outside the app; a slow refresh keeps the live dots honest.
     const timer = setInterval(() => field.load(), 60_000);
+    const github = setInterval(() => field.refreshGithub(), 10 * 60_000);
     const onFocus = () => field.load();
     window.addEventListener("focus", onFocus);
     return () => {
       clearInterval(timer);
+      clearInterval(github);
       window.removeEventListener("focus", onFocus);
     };
   });
@@ -108,11 +108,23 @@
         >{/if}
       <button class="mono" onclick={() => (overlay = "paste")}>{t("paste")} <kbd>⌘V</kbd></button>
       <button class="mono" onclick={() => (overlay = "jump")}>{t("jump")} <kbd>⌘K</kbd></button>
-      {#each people as who (who)}<span
-          class="pxav"
-          style="background: var(--c-{who === field.config?.user ? 'software' : 'electronics'})"
-          >{initial(who)}</span
-        >{/each}
+      <span class="people">
+        {#each field.people as who (who.login)}
+          <button
+            class="person"
+            class:off={field.who !== "all" && field.who !== who.login}
+            onclick={() => (field.who = field.who === who.login ? "all" : who.login)}
+            title={who.login}
+          >
+            <Avatar
+              login={who.login}
+              size={18}
+              dim={field.who !== "all" && field.who !== who.login}
+            />
+          </button>
+        {/each}
+        {#if !field.me}<span class="mono">{t("github.signedOut")}</span>{/if}
+      </span>
     </span>
   </header>
 
@@ -129,6 +141,8 @@
         <ListView />
       {:else if field.view === "settings"}
         <Settings />
+      {:else if field.view === "discover"}
+        <Discover />
       {:else}
         <StageScreen />
       {/if}
@@ -184,14 +198,13 @@
   .right button:hover {
     color: var(--fg2);
   }
-  .pxav {
-    width: 16px;
-    height: 16px;
+  .people {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .person {
     display: inline-grid;
-    place-items: center;
-    font: 700 7px var(--pixel);
-    color: var(--on-accent);
-    border-radius: 2px;
   }
   .body {
     display: flex;

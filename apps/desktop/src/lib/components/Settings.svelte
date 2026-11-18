@@ -3,6 +3,7 @@
   import { t, type Key } from "$lib/i18n/index.svelte";
   import { DOMAINS, type Config, type Lang, type Terminal, type Theme } from "$lib/types";
   import Sigil from "./Sigil.svelte";
+  import Avatar from "./Avatar.svelte";
   import { sigilPreview } from "$lib/species";
 
   const cfg = $derived(field.config);
@@ -63,6 +64,14 @@
       </div>
     </div>
     <div class="row">
+      <span class="pixel">{t("settings.github")}</span>
+      {#if field.me}
+        <span class="id"><Avatar login={field.me.login} size={18} /> {field.me.login}</span>
+      {:else}
+        <span class="mono">{t("github.signedOut")} · <code>gh auth login</code></span>
+      {/if}
+    </div>
+    <div class="row">
       <span class="pixel">{t("settings.user")}</span>
       <input
         id="user"
@@ -79,6 +88,26 @@
       <span class="mono">{field.hasRemote ? "origin" : t("settings.remote.none")}</span>
       <button class="btn ghost" onclick={() => field.sync()}>{t("sync")}</button>
     </div>
+    <div class="row">
+      <span class="pixel">{t("settings.scan")}</span>
+      <span class="mono">{cfg.scanRoots.join(", ")}</span>
+    </div>
+    {#if cfg.excludedPaths.length}
+      <div class="row">
+        <span class="pixel">{t("settings.excluded")}</span>
+        <div class="excl">
+          {#each cfg.excludedPaths as p (p)}
+            <span class="mono"
+              >{p}
+              <button
+                onclick={() => save({ excludedPaths: cfg.excludedPaths.filter((x) => x !== p) })}
+                >×</button
+              ></span
+            >
+          {/each}
+        </div>
+      </div>
+    {/if}
     <div class="row species">
       <span class="pixel">{t("settings.species")}</span>
       <div class="list">
@@ -132,6 +161,16 @@
     gap: 24px;
     flex-wrap: wrap;
     padding-top: 10px;
+  }
+  .id {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    color: var(--fg);
+  }
+  .excl {
+    display: grid;
+    gap: 4px;
   }
   figure {
     margin: 0;

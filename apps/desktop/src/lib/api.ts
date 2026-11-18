@@ -1,6 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
 import * as mock from "./mock";
-import type { ApplyResult, Config, Field, Patch, Preview, ReviewItem, SyncReport } from "./types";
+import type {
+  ApplyResult,
+  Config,
+  Field,
+  Op,
+  Patch,
+  Plan,
+  Preview,
+  Project,
+  ReviewItem,
+  SyncReport,
+} from "./types";
 
 export const SCHEMA = "outerwordy/v1";
 
@@ -20,11 +31,21 @@ export const continueInTerminal = (id: string, session?: string) =>
 export const saveConfig = (config: Config) =>
   native ? invoke<Config>("save_config", { config }) : mock.saveConfig(config);
 export const loadReview = () => (native ? invoke<ReviewItem[]>("review") : mock.loadReview());
+export const refreshGithub = () =>
+  native ? invoke<Record<string, Plan>>("refresh_github") : mock.refreshGithub();
+export const addCandidate = (path: string) =>
+  native ? invoke<ApplyResult>("add_candidate", { path }) : mock.addCandidate(path);
+export const excludePath = (path: string) =>
+  native ? invoke<Config>("exclude_path", { path }) : mock.excludePath(path);
+export const reveal = (path: string) => (native ? invoke<void>("reveal", { path }) : mock.reveal());
 
 /** Every edit the window makes goes through the same envelope as a ChatGPT paste. */
-export function envelope(id: string, patch: Patch, op: "upsert" | "archive" = "upsert"): string {
+export function envelope(id: string, patch: Patch, op: Op = "upsert"): string {
   return JSON.stringify({ schema: SCHEMA, op, project: { id, ...patch } });
 }
 
 export const patchProject = (id: string, patch: Patch) => applyText(envelope(id, patch));
 export const archiveProject = (id: string) => applyText(envelope(id, {}, "archive"));
+/** The raw editor: stores the record exactly as given. */
+export const replaceProject = (p: Project) =>
+  applyText(JSON.stringify({ schema: SCHEMA, op: "replace", project: p }));

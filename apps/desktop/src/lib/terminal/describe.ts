@@ -1,4 +1,4 @@
-import type { Key } from "$lib/i18n/index.svelte";
+import { t, type Key } from "$lib/i18n/index.svelte";
 import { CONTEXT_HOT, CONTEXT_WARN } from "./constants";
 import type { Activity, Need, Term } from "./types";
 
@@ -32,6 +32,12 @@ export function describeNeed(need: Need): { key: Key; acceptWithEnter: boolean }
     case "notice":
       return { key: "term.need.notice", acceptWithEnter: false };
   }
+}
+
+/** In words, what a waiting session wants; empty when it is not waiting. */
+export function needLine(term: Term): string {
+  const need = term.state?.need;
+  return need ? t(describeNeed(need).key, { tool: need.text }) : "";
 }
 
 /** The colour of a context size: calm, worth compacting, nearly full. */

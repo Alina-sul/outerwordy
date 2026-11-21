@@ -231,6 +231,8 @@ export const en = {
   "move.takenBy": "{who} is on it",
   "move.session": "Go to session →",
   "move.finished": "Finished ✓",
+  "move.turnDone": "Claude is done, take a look",
+  "needs.notify": "{p}: Claude is waiting",
   "move.pause": "Not finished, come back",
   "move.resume": "Resume →",
   "move.start": "Start →",

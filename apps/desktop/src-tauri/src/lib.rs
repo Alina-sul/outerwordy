@@ -21,6 +21,7 @@ pub fn run() {
     let config = Config::load().unwrap_or_default();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(AppState { config: Mutex::new(config), sync: SyncQueue::default(), attached: Attached::default() })
         .setup(|app| {
             sync_worker::spawn(app.handle().clone());

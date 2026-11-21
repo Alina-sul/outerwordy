@@ -3,6 +3,7 @@ import { applyHash } from "$lib/browserHash";
 import { FIELD_REFRESH_MS, GITHUB_REFRESH_MS, UPDATE_CHECK_MS } from "$lib/constants";
 import { field } from "$lib/stores/field.svelte";
 import { terms } from "$lib/stores/terms.svelte";
+import { selfTest } from "$lib/terminal/selftest";
 
 /**
  * Loads the field and keeps it fresh while the window lives: on a timer, when the window gains
@@ -12,7 +13,8 @@ export function startBackground(): () => void {
   void field
     .load()
     .then(applyHash)
-    .then(() => field.refreshGithub());
+    .then(() => field.refreshGithub())
+    .then(selfTest);
   void field.checkUpdate();
   void terms.watch();
 

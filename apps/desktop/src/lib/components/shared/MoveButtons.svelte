@@ -3,6 +3,7 @@
   import { takenByOther } from "$lib/moves";
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
+  import { terms } from "$lib/stores/terms.svelte";
   import { t, type Key } from "$lib/i18n/index.svelte";
 
   interface Props {
@@ -40,6 +41,9 @@
 
 {#if mine}
   {#if move.state === "doing"}
+    {#if terms.turnDone(move.id)}
+      <span class="pill" style="--c:var(--green)">{t("move.turnDone")}</span>
+    {/if}
     {#if move.kind !== "own" && !onSession}
       <button class="btn vio" class:sm={small} onclick={() => nav.openProject(projectId, "session")}
         >{t("move.session")}</button

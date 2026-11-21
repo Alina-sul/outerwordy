@@ -5,7 +5,9 @@
   import { openMoves } from "$lib/moves";
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
+  import { terms } from "$lib/stores/terms.svelte";
   import { t } from "$lib/i18n/index.svelte";
+  import StatePill from "../terminal/StatePill.svelte";
   import Avatars from "./Avatars.svelte";
   import Sigil from "./Sigil.svelte";
 
@@ -15,6 +17,7 @@
   let { view }: Props = $props();
   const p = $derived(view.project);
   const lang = $derived(field.config?.lang ?? "en");
+  const session = $derived(terms.busy(p.id));
   const open = $derived(openMoves(view, field.login).length);
   const ideas = $derived(view.notes.filter((n) => n.kind === "idea").length);
   const counts = $derived(
@@ -48,6 +51,7 @@
   />
   <span class="row"><bdi class="name">{p.title}</bdi><Avatars {view} /></span>
   <span class="s" dir="auto">{sub}</span>
+  {#if session}<StatePill term={session} />{/if}
   {#each view.liveOthers as who (who)}
     <span class="pill" style="--c:var(--{OTHER_COLOR})">{t("here.now", { who: isolate(who) })}</span
     >

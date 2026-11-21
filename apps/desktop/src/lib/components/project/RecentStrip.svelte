@@ -1,8 +1,10 @@
 <script lang="ts">
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
+  import { terms } from "$lib/stores/terms.svelte";
   import { t } from "$lib/i18n/index.svelte";
   import Sigil from "../shared/Sigil.svelte";
+  import StatePill from "../terminal/StatePill.svelte";
 
   interface Props {
     /** The project on screen, marked in the strip. */
@@ -16,6 +18,7 @@
   <nav class="recent" aria-label={t("recent.label")}>
     {#each recent as view (view.project.id)}
       {@const on = view.project.id === current}
+      {@const session = terms.busy(view.project.id)}
       <button
         class="chip"
         class:on
@@ -31,6 +34,7 @@
           frame={false}
         />
         <bdi>{view.project.title}</bdi>
+        {#if session}<StatePill term={session} dotOnly />{/if}
       </button>
     {/each}
     <kbd>⌃⇥</kbd>

@@ -217,6 +217,8 @@ export const he: Record<Key, string> = {
   "move.takenBy": "{who} על זה",
   "move.session": "לעבור לסשן ←",
   "move.finished": "סיימתי ✓",
+  "move.turnDone": "Claude סיים, שווה להציץ",
+  "needs.notify": "{p}: Claude מחכה",
   "move.pause": "לא סיימתי, לחזור לזה",
   "move.resume": "להמשיך ←",
   "move.start": "להתחיל ←",

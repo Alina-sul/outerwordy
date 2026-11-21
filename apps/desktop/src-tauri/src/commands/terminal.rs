@@ -13,6 +13,7 @@ use ow_pty::{Conn, Event, Spec};
 use serde::Serialize;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::State;
+use tauri_plugin_notification::NotificationExt;
 
 use super::{config, err, CmdResult};
 use crate::AppState;
@@ -144,6 +145,13 @@ pub fn term_resize(state: State<AppState>, id: String, cols: u16, rows: u16) -> 
         Some(conn) => conn.resize(cols, rows).map_err(err),
         None => Ok(()),
     }
+}
+
+/// Shows one macOS notification. The window decides when (a session started needing the person
+/// while the app was in the background) and in which language.
+#[tauri::command]
+pub fn notify(app: tauri::AppHandle, title: String, body: String) -> CmdResult<()> {
+    app.notification().builder().title(title).body(body).show().map_err(err)
 }
 
 /// Lets go of a terminal that left the screen. Its program keeps running.

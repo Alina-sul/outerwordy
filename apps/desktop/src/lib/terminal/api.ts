@@ -61,6 +61,17 @@ export const termDetach = (id: string) =>
 export const termEnd = (id: string) =>
   native ? invoke<void>("term_end", { id }) : mock.termEnd(id);
 
+/** Shows one system notification. A plain browser has none to show. */
+export const notify = (title: string, body: string) =>
+  native ? invoke<void>("notify", { title, body }) : Promise.resolve();
+
+/** Whether the app was started to test itself (`OUTERWORDY_SELFTEST`); never in a browser. */
+export const selfTestWanted = () =>
+  native ? invoke<boolean>("selftest_wanted") : Promise.resolve(false);
+
+/** Hands the self-test's verdict to the shell, which writes it down and quits. */
+export const selfTestReport = (report: string) => invoke<void>("selftest_report", { report });
+
 /** One headless Claude run in the project's folder: an answer, or a proposed change to its moves. */
 export const ask = (project: string, mode: AskMode, text: string) =>
   native ? invoke<AskReply>("ask", { project, mode, text }) : mock.ask(project, mode, text);

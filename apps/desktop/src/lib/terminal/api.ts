@@ -1,7 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
-import type { AskMode, AskReply, StartOptions, Term, TermKind } from "./types";
+import type { AskMode, AskReply, DigestKind, StartOptions, Term, TermKind } from "./types";
 
 /** Outside the Tauri shell the terminal layer serves a small imitation, so the UI stays clickable. */
 const native = "__TAURI_INTERNALS__" in window;
@@ -75,6 +75,10 @@ export const selfTestReport = (report: string) => invoke<void>("selftest_report"
 /** One headless Claude run in the project's folder: an answer, or a proposed change to its moves. */
 export const ask = (project: string, mode: AskMode, text: string) =>
   native ? invoke<AskReply>("ask", { project, mode, text }) : mock.ask(project, mode, text);
+
+/** A Claude session's latest message, retold short in the app's language. The session is not touched. */
+export const digest = (id: string, kind: DigestKind) =>
+  native ? invoke<string>("digest", { id, kind }) : mock.digest(kind);
 
 /**
  * Calls `handler` with the full terminal list whenever any session changes state. Returns the

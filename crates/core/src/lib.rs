@@ -8,6 +8,7 @@
 pub mod ask;
 pub mod cache;
 pub mod config;
+pub mod digest;
 pub mod discover;
 pub mod github;
 pub mod merge;

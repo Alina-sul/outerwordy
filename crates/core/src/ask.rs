@@ -37,7 +37,8 @@ pub struct Answer {
 const READ_ONLY_TOOLS: &str = "Read,Grep,Glob";
 const NOTES_SHOWN: usize = 20;
 
-fn language(lang: &str) -> &'static str {
+/// The name of a config language, as a prompt should say it.
+pub(crate) fn language(lang: &str) -> &'static str {
     if lang == "he" {
         "Hebrew"
     } else {

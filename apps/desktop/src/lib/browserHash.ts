@@ -1,3 +1,4 @@
+import { tick } from "svelte";
 import { field } from "$lib/stores/field.svelte";
 import { nav, PROJECT_TABS, SCREENS, SHEET_TABS } from "$lib/stores/nav.svelte";
 import type { Lang, Theme } from "$lib/types";
@@ -11,7 +12,8 @@ const oneOf = <T extends string>(allowed: readonly T[], value: string | null): T
 
 /**
  * Browser mode only, for screenshots: `#view=field&lang=he&theme=light`,
- * `#project=partgeist&tab=session`, `#sheet=dorcula&tab=notebook`, `#viewer=<login>`.
+ * `#project=partgeist&tab=session`, `#sheet=dorcula&tab=notebook`, `#viewer=<login>`,
+ * and `&press=<label>` to click the button with that exact label once the screen is up.
  */
 export async function applyHash(): Promise<void> {
   if ("__TAURI_INTERNALS__" in window || !location.hash) return;
@@ -33,4 +35,11 @@ export async function applyHash(): Promise<void> {
   if (project) nav.openProject(project.project.id, oneOf(PROJECT_TABS, q.get("tab")));
   const sheet = field.find(q.get("sheet"));
   if (sheet) nav.openSheet(sheet.project.id, oneOf(SHEET_TABS, q.get("tab")));
+  const press = q.get("press");
+  if (press) {
+    // Once the screen asked for has rendered, so the button exists.
+    await tick();
+    const buttons = [...document.querySelectorAll("button")];
+    buttons.find((b) => b.textContent?.trim() === press)?.click();
+  }
 }

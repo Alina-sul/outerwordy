@@ -1,7 +1,11 @@
-//! Tell Claude from the window: one question or idea in, one answer or proposed change out.
+//! Headless Claude runs for the window. Tell Claude: one question or idea in, one answer or
+//! proposed change out. Digest: a session's latest message, retold short.
+
+use std::path::Path;
 
 use ow_core::ask::{self, AskMode};
-use ow_core::{repo, write, Envelope, Preview, Store};
+use ow_core::digest::{self, DigestKind};
+use ow_core::{repo, session_state, write, Envelope, Preview, Store};
 use serde::Serialize;
 use tauri::State;
 
@@ -20,6 +24,14 @@ pub struct AskReply {
     pub preview: Option<Preview>,
     /// Why a proposal could not be previewed, so the card can say so instead of offering Apply.
     pub preview_error: Option<String>,
+}
+
+/// Retells the latest message of the Claude session in terminal `id`, short and in the app's
+/// language. Reads the session's transcript; the session itself is not touched.
+#[tauri::command(async)]
+pub fn digest(state: State<AppState>, id: String, kind: DigestKind) -> CmdResult<String> {
+    let transcript = session_state::load(&session_state::dir(), &id).and_then(|s| s.transcript).ok_or("this session has not said anything yet")?;
+    digest::run(Path::new(&transcript), kind, &config(&state).lang).map_err(err)
 }
 
 /// Runs Claude once in the project's folder. Nothing is written: a proposal comes back as an

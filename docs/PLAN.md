@@ -132,7 +132,8 @@ matters; milestones 1 and 2 can overlap once milestone 0 is done.
 
 ### 2 · Embedded terminal
 
-- [ ] 2.0 Try it by hand in the installed app: Claude Code inside the terminal pane (keys, resize, colours, the Hebrew window around it) and `/compact` from the Compact button. Everything under it is built and tested in pieces; nobody has yet watched the whole thing run in the real window
+- [x] 2.0a The window tests itself: `OUTERWORDY_SELFTEST=<file>` starts a real shell, types a sum and finds the answer first in the channel's bytes and then drawn in the terminal pane (passed on the 0.4.0 build)
+- [ ] 2.0 Try it by hand in the installed app: Claude Code inside the terminal pane (keys, resize, colours, the Hebrew window around it) and `/compact` from the Compact button. The self-test proves a shell end to end; nobody has yet watched Claude Code itself in the pane
 - [x] 2.1 `crates/pty`: detached host process per session, unix socket, scrollback ring, attach, input, resize, hang up
 - [x] 2.2 Tauri bridge: open, attach, write, resize, close, streaming output over a channel; local session registry
 - [x] 2.3 `Terminal.svelte` (xterm.js and the fit addon, bundled) and the Session tab: session tabs, new shell, start panel, collapsible moves sidebar
@@ -144,10 +145,11 @@ matters; milestones 1 and 2 can overlap once milestone 0 is done.
 - [x] 3.0 Spike: confirm the hook events and payloads, where context size can be read in the session transcript, and that writing `/compact` into the pty works
 - [x] 3.1 `ow hook <event>`: read the hook payload, write the local session state; `ow hooks install` and `uninstall` add marked entries to Claude Code settings after showing the change
 - [x] 3.2 State watcher to window event: needs you, working, idle on tabs, the Sessions screen, Today and the top bar
-- [ ] 3.2b One macOS notification when a session starts needing you, and the state dot on Field cards and the recent strip
+- [x] 3.2b One macOS notification when a session starts needing you while the window is in the background, and the session's state on Field cards and the recent strip (the notification itself has not been seen firing yet)
 - [x] 3.3 Context number and Compact button per session; the buttons under the terminal that type a command, listed in config
 - [x] 3.4 Claude's own to-do list beside the moves
-- [ ] 3.4b A move ticks itself when the session it was started for finishes its turn (needs a rule for "finished" the person trusts)
+- [x] 3.4b A move in hand says "Claude is done, take a look" when the session it was handed to ends its turn. It does not tick itself: only the person knows whether the result is good
+- [x] 3.5 Summarize and Explain under every Claude session: its latest message retold in a few lines in the app's language, with the one thing asked of the person set apart (`crates/core/src/digest.rs`, `ow digest`)
 
 ### 4 · Together
 

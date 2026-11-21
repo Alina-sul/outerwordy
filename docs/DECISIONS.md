@@ -56,8 +56,23 @@ Spikes run on 2026-11-21, Claude Code 2.1.323:
 - Context size is `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` of the
   last main-thread `assistant` entry in the transcript the hook payload names.
 - `claude -p --output-format json` returns `result`, `is_error` and `session_id`; that id resumes.
-- Not yet checked by hand: Claude Code's full-screen interface inside the xterm pane in the
-  Tauri window, and `/compact` typed through the socket. crdash does both in a WebKit window.
+- Checked by the window's self-test (`OUTERWORDY_SELFTEST=<file>`, `lib/terminal/selftest.ts`): a
+  real shell's output crosses the pty host and the Tauri channel and is drawn by the xterm pane.
+- Checked for real: self-update on a scratch copy (0.2.0 to 0.3.0 with `ow update --apply`), and a
+  Tell Claude run in Moves mode (`ow ask <id> … --moves`) returning an envelope that previews.
+- Not yet checked by hand: Claude Code's full-screen interface inside the pane, `/compact` typed
+  through the socket, and the macOS notification. crdash does the first two in a WebKit window.
+
+## 2026-11-21 — Summarize and Explain read the transcript, not the screen
+
+Long end-of-task messages get skipped, so each Claude session has two buttons that retell its
+latest message in a few lines in the app's language. The text comes from the session's transcript
+(the hooks record its path), never from the terminal's screen. One headless run rewrites it:
+`claude -p --model haiku --tools "" --no-session-persistence`, started outside any project so it
+lists nowhere and loads no project instructions. The working session is never typed into, so
+asking for a summary costs it no context. The last line of a retelling starts with `→` and says
+what the person has to do; the card sets it apart. A finished turn marks its move "Claude is done,
+take a look" but never ticks it: whether the result is good is the person's call.
 
 ## 2026-11-21 — Releases through `gh`, no Tauri updater
 

@@ -2,7 +2,7 @@
 // session tabs, states and the Tell Claude card. It echoes typing; nothing runs.
 
 import type { TermHandlers } from "./api";
-import type { AskMode, AskReply, StartOptions, Term, TermKind } from "./types";
+import type { AskMode, AskReply, DigestKind, StartOptions, Term, TermKind } from "./types";
 
 const encoder = new TextEncoder();
 const attached = new Map<string, TermHandlers>();
@@ -137,6 +137,13 @@ export async function ask(project: string, mode: AskMode, text: string): Promise
     preview: null,
     previewError: null,
   };
+}
+
+export async function digest(kind: DigestKind): Promise<string> {
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  return kind === "summarize"
+    ? "• used_for הפך לשדה אופציונלי במודל\n• המיגרציה לשורות קיימות עוד לא רצה\n• הבדיקות עוברות\n→ לאשר את התוכנית כדי שהמיגרציה תרוץ"
+    : "Claude מציע לשנות את מבנה הנתונים כך שפריטים פשוטים לא יחייבו למלא למה הם משמשים. זה חוסך הקלדה, אבל צריך לעדכן את השורות שכבר קיימות.\n• לאשר: המיגרציה רצה עכשיו (מומלץ)\n• לדחות: נשארים עם השדה כחובה\n→ לאשר או לדחות את התוכנית";
 }
 
 export async function onSessions(handler: (terms: Term[]) => void): Promise<() => void> {

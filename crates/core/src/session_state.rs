@@ -68,6 +68,8 @@ pub struct SessionState {
     pub context_tokens: Option<u64>,
     /// Claude's own to-do list for the turn, when it keeps one.
     pub todos: Vec<Todo>,
+    /// Where Claude Code keeps this conversation, for reading its latest message back.
+    pub transcript: Option<String>,
     pub at: Option<DateTime<Utc>>,
 }
 
@@ -141,18 +143,22 @@ pub fn reduce(prev: Option<SessionState>, term: &str, event: &str, payload: &Val
     s
 }
 
-/// The size of the conversation after its latest turn, read from the end of the transcript:
-/// input plus both cache counts of the last main-thread assistant message.
-pub fn context_tokens(transcript: &Path) -> Option<u64> {
+/// The end of a transcript, one JSON entry per line. Transcripts grow to many megabytes and only
+/// the latest turn matters, so the first line may be cut short.
+pub fn transcript_tail(transcript: &Path) -> Option<String> {
     let mut file = fs::File::open(transcript).ok()?;
     let len = file.metadata().ok()?.len();
     file.seek(SeekFrom::Start(len.saturating_sub(TRANSCRIPT_TAIL))).ok()?;
-    let mut tail = String::new();
-    // The cut can land inside a multi-byte character; lossy decoding keeps the rest readable.
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes).ok()?;
-    tail.push_str(&String::from_utf8_lossy(&bytes));
-    tail.lines().rev().find_map(|line| {
+    // The cut can land inside a multi-byte character; lossy decoding keeps the rest readable.
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The size of the conversation after its latest turn, read from the end of the transcript:
+/// input plus both cache counts of the last main-thread assistant message.
+pub fn context_tokens(transcript: &Path) -> Option<u64> {
+    transcript_tail(transcript)?.lines().rev().find_map(|line| {
         let entry: Value = serde_json::from_str(line).ok()?;
         if entry.get("type")?.as_str()? != "assistant" || entry.get("isSidechain").and_then(Value::as_bool) == Some(true) {
             return None;
@@ -188,8 +194,11 @@ pub fn forget(dir: &Path, term: &str) {
 /// One hook call, start to finish: fold the event in, refresh the context size, write the file.
 pub fn record(dir: &Path, term: &str, event: &str, payload: &Value) -> crate::Result<SessionState> {
     let mut state = reduce(load(dir, term), term, event, payload, Utc::now());
-    if let Some(tokens) = payload.get("transcript_path").and_then(Value::as_str).and_then(|p| context_tokens(Path::new(p))) {
-        state.context_tokens = Some(tokens);
+    if let Some(path) = payload.get("transcript_path").and_then(Value::as_str) {
+        state.transcript = Some(path.to_owned());
+        if let Some(tokens) = context_tokens(Path::new(path)) {
+            state.context_tokens = Some(tokens);
+        }
     }
     fs::create_dir_all(dir)?;
     // Write then rename, so the window never reads half a file.

@@ -28,6 +28,8 @@ export interface SessionState {
   /** Tokens in the conversation after the latest turn. */
   contextTokens: number | null;
   todos: Todo[];
+  /** Where Claude Code keeps the conversation; absent until a hook has reported it. */
+  transcript?: string | null;
   at: string | null;
 }
 
@@ -46,6 +48,8 @@ export interface Term {
 }
 
 export type AskMode = "moves" | "ask";
+/** How a session's latest message is retold: the short version, or the plain-words one. */
+export type DigestKind = "summarize" | "explain";
 
 /** What one Tell Claude run produced. */
 export interface AskReply {

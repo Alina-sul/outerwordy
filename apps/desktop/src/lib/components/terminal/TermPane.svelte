@@ -1,7 +1,9 @@
 <script lang="ts">
   import { t } from "$lib/i18n/index.svelte";
   import { terms } from "$lib/stores/terms.svelte";
-  import type { Term } from "$lib/terminal/types";
+  import * as api from "$lib/terminal/api";
+  import type { DigestKind, Term } from "$lib/terminal/types";
+  import DigestCard from "./DigestCard.svelte";
   import QuickActions from "./QuickActions.svelte";
   import Terminal from "./Terminal.svelte";
 
@@ -18,6 +20,26 @@
   function again() {
     stopped = null;
     round += 1;
+  }
+
+  /** The retelling on screen, if one was asked for. */
+  let digest = $state<{ kind: DigestKind; text: string | null; error: string | null } | null>(null);
+  /** Counts requests, so a slow answer never replaces a newer one or reopens a closed card. */
+  let asked = 0;
+
+  async function retell(kind: DigestKind) {
+    const mine = ++asked;
+    digest = { kind, text: null, error: null };
+    const result = await api.digest(term.id, kind).then(
+      (text) => ({ kind, text, error: null }),
+      (e: unknown) => ({ kind, text: null, error: String(e) }),
+    );
+    if (mine === asked) digest = result;
+  }
+
+  function closeDigest() {
+    asked += 1;
+    digest = null;
   }
 </script>
 
@@ -41,8 +63,11 @@
       </div>
     </div>
   {/if}
+  {#if digest}
+    <DigestCard {...digest} onswitch={retell} onclose={closeDigest} />
+  {/if}
 </div>
-{#if !stopped}<QuickActions {term} />{/if}
+{#if !stopped}<QuickActions {term} ondigest={retell} />{/if}
 
 <style>
   .pane {

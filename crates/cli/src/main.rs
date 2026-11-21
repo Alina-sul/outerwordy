@@ -1,11 +1,13 @@
 //! `ow`: the Outerwordy command line. Thin: parse arguments, call the core, print.
 
 use std::io::Read;
+use std::path::Path;
 
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::Utc;
 use ow_core::{derive_stage, sigil, Config, Envelope, Project, SessionScanner, Stage, StageInput, Store};
 use ow_core::ask::{self, AskMode};
+use ow_core::digest::{self, DigestKind};
 use ow_core::{discover, github, repo, session_state, update, write};
 
 const HELP: &str = "ow — outerwordy from the terminal
@@ -19,6 +21,7 @@ const HELP: &str = "ow — outerwordy from the terminal
   ow move start|done|back|todo|drop <id> <moveId>      change a move's state
   ow note <id> idea|link|doc <title> [--url URL]       save something in the project's notebook
   ow ask <id> <text> [--moves]                         ask Claude about a project; --moves asks for a change to its moves
+  ow digest <transcript> [--explain]                   a Claude conversation's latest message, summarized (or explained) short
   ow update [--apply]                                  look for a newer release of the app; --apply installs it
   ow touch <id> [--next TEXT]                          mark work happening now
   ow wait <id> <on what>                               block on something outside the code
@@ -53,7 +56,7 @@ impl Args {
         let mut it = raw.into_iter().peekable();
         while let Some(a) = it.next() {
             if let Some(name) = a.strip_prefix("--") {
-                let takes_value = !matches!(name, "json" | "dry-run" | "off" | "help" | "own" | "moves" | "apply");
+                let takes_value = !matches!(name, "json" | "dry-run" | "off" | "help" | "own" | "moves" | "apply" | "explain");
                 let value = if takes_value { it.next() } else { None };
                 flags.push((name.to_owned(), value));
             } else {
@@ -127,6 +130,7 @@ fn run() -> Result<()> {
         "move" => move_cmd(&args, &store, &config),
         "note" => note_cmd(&args, &store, &config),
         "ask" => ask_cmd(&args, &store, &config),
+        "digest" => digest_cmd(&args, &config),
         "touch" => edit(args.pos(1)?, &store, &config, "touch", |p| {
             p.worked_at = Some(Utc::now());
             p.waiting_on = None;
@@ -232,6 +236,14 @@ fn ask_cmd(args: &Args, store: &Store, config: &Config) -> Result<()> {
     if let Some(session) = &answer.session_id {
         println!("\ncontinue with: claude --resume {session}");
     }
+    Ok(())
+}
+
+/// `ow digest <transcript> [--explain]`: the latest message of a Claude Code conversation, retold
+/// short in the configured language. The same run the window's Summarize and Explain buttons do.
+fn digest_cmd(args: &Args, config: &Config) -> Result<()> {
+    let kind = if args.has("explain") { DigestKind::Explain } else { DigestKind::Summarize };
+    println!("{}", digest::run(Path::new(args.pos(1)?), kind, &config.lang)?);
     Ok(())
 }
 

@@ -1,0 +1,168 @@
+//! Summarize and Explain: Claude's latest message in a session, retold short in the person's
+//! language. Long end-of-task reports get skipped; five lines get read. The message comes from the
+//! session's transcript and one small headless Claude run rewrites it. That run uses no tools,
+//! leaves no session behind and never touches the working session itself.
+
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::ask::{language, parse_output};
+use crate::session_state::transcript_tail;
+use crate::{Error, Result};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DigestKind {
+    /// The few things worth knowing, and what is needed from the person.
+    Summarize,
+    /// What it means in plain words, for someone not deep in the code.
+    Explain,
+}
+
+/// The latest turn of a session: what the person asked and everything Claude wrote back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Exchange {
+    pub asked: Option<String>,
+    pub said: String,
+}
+
+/// A small fast model: this is rewriting, not thinking, and the person is waiting.
+const MODEL: &str = "haiku";
+/// The end of the turn carries the verdict, so a very long turn keeps its end.
+const SAID_MAX: usize = 24_000;
+const ASKED_MAX: usize = 1_500;
+
+fn text_blocks(content: &Value) -> Vec<&str> {
+    let blocks = content.as_array().map(Vec::as_slice).unwrap_or_default();
+    blocks.iter().filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).collect()
+}
+
+/// What the person typed, when this user entry is a prompt and not a tool result or a notice.
+fn prompt_of(entry: &Value) -> Option<String> {
+    if entry["isMeta"] == true {
+        return None;
+    }
+    let content = &entry["message"]["content"];
+    let text = content.as_str().map(str::to_owned).unwrap_or_else(|| text_blocks(content).join("\n"));
+    (!text.trim().is_empty()).then_some(text)
+}
+
+fn last_chars(s: &str, max: usize) -> String {
+    let skip = s.chars().count().saturating_sub(max);
+    s.chars().skip(skip).collect()
+}
+
+/// Reads the latest turn out of transcript text: the last prompt and Claude's words after it.
+pub fn last_exchange(tail: &str) -> Option<Exchange> {
+    let mut asked = None;
+    let mut said: Vec<String> = Vec::new();
+    for entry in tail.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok()) {
+        if entry["isSidechain"] == true {
+            continue;
+        }
+        match entry["type"].as_str() {
+            Some("user") => {
+                if let Some(prompt) = prompt_of(&entry) {
+                    asked = Some(last_chars(&prompt, ASKED_MAX));
+                    said.clear();
+                }
+            }
+            Some("assistant") => said.extend(text_blocks(&entry["message"]["content"]).into_iter().map(str::to_owned)),
+            _ => {}
+        }
+    }
+    let said = said.join("\n\n");
+    (!said.trim().is_empty()).then(|| Exchange { asked, said: last_chars(&said, SAID_MAX) })
+}
+
+/// The whole prompt for one digest run.
+pub fn build_prompt(kind: DigestKind, exchange: &Exchange, lang: &str) -> String {
+    let lang = language(lang);
+    let task = match kind {
+        DigestKind::Summarize => format!(
+            "Summarize it in {lang} for a person who will not read the original. At most five short lines, each starting with \"• \": what was done or found, what was decided or is recommended, anything that failed or is unverified. \
+             Then one last line starting with \"→ \": what the person has to do or decide now, or that nothing is needed."
+        ),
+        DigestKind::Explain => format!(
+            "Explain it in {lang}, in plain words, to a smart person who is not deep in this code: what it means and why it matters, in at most 120 words. \
+             If it asks the person to choose, list the options, one line each starting with \"• \", and say which one you would pick and why. \
+             Then one last line starting with \"→ \": what the person has to do or decide now, or that nothing is needed."
+        ),
+    };
+    let asked = exchange.asked.as_deref().map(|a| format!("The person asked:\n{a}\n\n")).unwrap_or_default();
+    format!(
+        "Below is the latest turn of a Claude Code working session. Earlier paragraphs are progress notes; the end is Claude's final message and matters most.\n\n\
+         {asked}Claude wrote:\n{}\n\n{task}\n\
+         Plain text only: no markdown, no headings, no preamble. Keep file names, commands and code words exactly as written. Never invent anything the message does not say.",
+        exchange.said
+    )
+}
+
+/// Retells a session's latest message. Blocking: call it off the main thread.
+pub fn run(transcript: &Path, kind: DigestKind, lang: &str) -> Result<String> {
+    let exchange = transcript_tail(transcript).as_deref().and_then(last_exchange).ok_or_else(|| Error::Other("this session has not said anything yet".into()))?;
+    let out = Command::new("claude")
+        .args(["-p", &build_prompt(kind, &exchange, lang), "--output-format", "json", "--model", MODEL, "--tools", "", "--no-session-persistence"])
+        // Outside any project, so no project instructions ride along and nothing is listed there.
+        .current_dir(std::env::temp_dir())
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| Error::Other(format!("couldn't run claude: {e}")))?;
+    if !out.status.success() && out.stdout.is_empty() {
+        return Err(Error::Other(format!("claude: {}", String::from_utf8_lossy(&out.stderr).trim())));
+    }
+    Ok(parse_output(&String::from_utf8_lossy(&out.stdout))?.text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn line(v: Value) -> String {
+        format!("{v}\n")
+    }
+
+    fn assistant(text: &str) -> String {
+        line(json!({"type":"assistant","message":{"content":[{"type":"text","text":text},{"type":"tool_use","name":"Edit"}]}}))
+    }
+
+    #[test]
+    fn the_latest_turn_is_the_last_prompt_and_what_followed() {
+        let tail = [
+            "{\"cut\":\"short".to_owned() + "\n",
+            line(json!({"type":"user","message":{"content":"first question"}})),
+            assistant("old answer"),
+            line(json!({"type":"user","message":{"content":[{"type":"text","text":"fix the swing knob"}]}})),
+            assistant("Looking at it."),
+            line(json!({"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}})),
+            line(json!({"type":"assistant","isSidechain":true,"message":{"content":[{"type":"text","text":"subagent chatter"}]}})),
+            line(json!({"type":"user","isMeta":true,"message":{"content":"a notice"}})),
+            assistant("Fixed. Tests pass."),
+        ]
+        .concat();
+        let exchange = last_exchange(&tail).unwrap();
+        assert_eq!(exchange.asked.as_deref(), Some("fix the swing knob"));
+        assert_eq!(exchange.said, "Looking at it.\n\nFixed. Tests pass.");
+        assert_eq!(last_exchange(&line(json!({"type":"user","message":{"content":"hi"}}))), None, "nothing said yet");
+    }
+
+    #[test]
+    fn a_very_long_turn_keeps_its_end() {
+        let exchange = last_exchange(&assistant(&format!("{}THE VERDICT", "x".repeat(SAID_MAX)))).unwrap();
+        assert_eq!(exchange.said.chars().count(), SAID_MAX);
+        assert!(exchange.said.ends_with("THE VERDICT") && exchange.asked.is_none());
+    }
+
+    #[test]
+    fn the_prompt_names_the_language_and_the_shape() {
+        let exchange = Exchange { asked: Some("why?".into()), said: "Because of X.".into() };
+        let summary = build_prompt(DigestKind::Summarize, &exchange, "he");
+        assert!(summary.contains("in Hebrew") && summary.contains("The person asked:\nwhy?") && summary.contains("Claude wrote:\nBecause of X."));
+        let explain = build_prompt(DigestKind::Explain, &Exchange { asked: None, said: "S".into() }, "en");
+        assert!(explain.contains("in English") && explain.contains("plain words") && !explain.contains("The person asked"));
+    }
+}

@@ -37,3 +37,32 @@ project record, so each gets its own file (`projects/<id>/moves/`, `projects/<id
 `days/<login>/`). Files owned by one person cannot conflict; for the rest the local change is
 re-applied over the pulled one and the newer `updatedAt` wins. Accepted latency is about a minute.
 Terminal sessions and their state never leave the Mac. Full plan in `docs/PLAN.md`.
+
+## 2026-11-21 — A terminal is a detached host; session state comes from per-session hooks
+
+Each terminal is its own small process (`ow pty-host`, crate `ow-pty`) holding the pseudo-terminal,
+reached over a unix socket under `~/.outerwordy/term/`. The window attaches and gets the last
+2 MB replayed, so a session survives closing the window, an app update and a crash. Tested end to
+end against a real shell (`crates/cli/tests/pty_host.rs`).
+
+Session state does not need the user's Claude settings: the app starts Claude with
+`--session-id <uuid> --settings <hooks>` and the hooks run `ow hook <event> --term <id>`, which
+folds each event into `~/Library/Application Support/outerwordy/sessions/<id>.json`. Sessions
+started outside the app simply have no state. The terminal id is the Claude session id, so
+reopening is `claude --resume <id>`.
+
+Spikes run on 2026-11-21, Claude Code 2.1.323:
+- Hooks passed through `--settings` fire and reach `ow hook` (checked with a headless run).
+- Context size is `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` of the
+  last main-thread `assistant` entry in the transcript the hook payload names.
+- `claude -p --output-format json` returns `result`, `is_error` and `session_id`; that id resumes.
+- Not yet checked by hand: Claude Code's full-screen interface inside the xterm pane in the
+  Tauri window, and `/compact` typed through the socket. crdash does both in a WebKit window.
+
+## 2026-11-21 — Releases through `gh`, no Tauri updater
+
+The repo is private, so the Tauri updater's public endpoint and signing keys do not fit. The app
+asks `gh api repos/<repo>/releases/latest`, downloads the asset with `gh release download`, swaps
+its own bundle, re-signs ad hoc and reopens (`crates/core/src/update.rs`). Builds are ad-hoc
+signed and Apple Silicon only. `scripts/release.sh` publishes; `scripts/install-outerwordy.sh` is
+the one file to send a new person.

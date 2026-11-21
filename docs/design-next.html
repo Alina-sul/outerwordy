@@ -1,4 +1,4 @@
-<title>Outerwordy Next v3</title>
+<title>Outerwordy Next v4</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600&family=Miriam+Libre:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=Silkscreen:wght@400;700&display=swap">
 <style>
@@ -247,6 +247,9 @@ button.tick{width:26px;height:26px;border-radius:7px;z-index:1}
 .rail button.on .nd{opacity:1}
 .rail button.on{border-inline-start-color:var(--c)}
 .chip[style]{color:var(--c);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
+.askbar{border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.askres{background:var(--panel);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 0 0 1px var(--line);animation:pop .18s}
+.askres .note:first-of-type{border-top:0}
 .legend{display:flex;gap:8px 18px;flex-wrap:wrap;color:var(--fg2)}
 .legend span{display:inline-flex;align-items:center;gap:7px}
 @media (max-width:920px){.cols,.ws,.sx{grid-template-columns:minmax(0,1fr)}}
@@ -261,7 +264,7 @@ button.tick{width:26px;height:26px;border-radius:7px;z-index:1}
 <div class="wrap">
   <header class="intro">
     <div>
-      <h1>Outerwordy, next version · third pass</h1>
+      <h1>Outerwordy, next version · fourth pass</h1>
       <p>The app now opens in Hebrew, right to left; this commentary stays in English. Every section has a colour wash and every button colour means one thing (the key is under the reasons). Click a project card to look inside it, build a run, press Start on a move, and say how it ended. The pink numbers match the reasons under the frame. Project names are yours; every number, note, session and line of output here is an example.</p>
     </div>
     <div class="tools">
@@ -281,6 +284,8 @@ button.tick{width:26px;height:26px;border-radius:7px;z-index:1}
       <p>Today <code>terminal.rs</code> opens Terminal, iTerm or Ghostty from outside. The new version runs each session in a small detached pty host (the pattern crdash uses), so a session survives closing the window. The pane is xterm.js showing the real terminal; bytes travel over a Tauri channel. No chat interface is built: you type in the terminal, and the few buttons under it only write text into it. The terminal id is the Claude session id, so reopening is <code>claude --resume</code>.</p></div>
     <div class="panel"><h3>Start, finish, come back</h3>
       <p>A move gains a state (to do, doing, come back to, done), who took it, and start and end times. Start on a Claude move opens the session and writes the move into it. Start on a move you do yourself only sets the state. Come back to gives half the XP now and keeps the move in the project.</p></div>
+    <div class="panel"><h3>Tell Claude</h3>
+      <p>One line starts one headless Claude run in the project folder, given the plan, the moves and the notebook. For Update the moves it must answer with a change in the app's existing envelope format, which the app previews with the code the paste sheet already uses; Apply writes it. For Ask it returns text. Continue in a session resumes that same run in the terminal. There is still no chat window to build or maintain.</p></div>
     <div class="panel"><h3>Two people at once</h3>
       <p>The data repo already holds a presence file per person. It grows to carry the move in progress and today's run, so each of you sees what the other is on within one sync. Level and streak are derived per person from who finished each move. Sessions stay local to each Mac.</p></div>
     <div class="panel"><h3>Notebook</h3>
@@ -387,6 +392,11 @@ const HE={
  'Try the hotkey overlay hands-on':'לנסות את שכבת הקיצורים בידיים','Never checked on the real app.':'מעולם לא נבדק באפליקציה האמיתית.','Re-read the plan and pick the next step':'לקרוא שוב את התוכנית ולבחור צעד הבא','A cheap way back in after 9 quiet days.':'דרך זולה לחזור אחרי 9 ימים שקטים.',
  'Run the remote script inside Live 12':'להריץ את הסקריפט בתוך Live 12','LED feedback works; Live itself is untested.':'משוב הנורות עובד; Live עצמו לא נבדק.','Decide the image variants':'להחליט על גרסאות התמונות',
  'It started as an idea in the notebook.':'זה התחיל כרעיון במחברת.','You added this.':'הוספת את זה.',
+ 'Tell Claude':'להגיד ל־Claude','An idea, a question, something to look into…':'רעיון, שאלה, משהו לבדוק…','Update the moves':'לעדכן את המהלכים','Ask':'לשאול','Claude is on it…':'Claude על זה…',
+ 'Claude suggests':'Claude מציע','new move':'מהלך חדש','placed before':'ממוקם לפני','kept as an idea in the notebook':'נשמר כרעיון במחברת','Apply':'להחיל','Discard':'לבטל','Continue in a session {>}':'להמשיך בסשן {>}',
+ 'Claude answers':'Claude עונה','This is where the short answer appears. In the app it is one quick Claude run in the project folder, with the plan, the moves and the notebook as context.':'כאן מופיעה התשובה הקצרה. באפליקציה זו הרצה מהירה אחת של Claude בתיקיית הפרויקט, עם התוכנית, המהלכים והמחברת כהקשר.',
+ 'Save to notebook':'לשמור במחברת','Dismiss':'לסגור','Nothing changes until you apply. A longer talk continues in the terminal.':'שום דבר לא משתנה עד שמחילים. שיחה ארוכה ממשיכה בטרמינל.',
+ 'Type something first':'קודם כותבים משהו','Moves updated':'המהלכים עודכנו','Saved to the notebook':'נשמר במחברת',
  'Demo restarted':'הדמו התחיל מחדש','Pick at least one project':'צריך לבחור לפחות פרויקט אחד','Picked the three with the most pull today':'נבחרו השלושה שהכי מושכים היום','The idea is now a move':'הרעיון הוא עכשיו מהלך',
  'Kept as "come back to". +{n} XP for the part you did.':'נשמר כ"לחזור לזה". +{n} XP על החלק שנעשה.','Moved out of today. It keeps its place in the project.':'יצא מהיום. המקום שלו בפרויקט נשמר.',
  'One small bonus move added':'נוסף מהלך קטן אחד','Nothing small is left. Stop here.':'לא נשאר משהו קטן. אפשר לעצור.','The move ticked itself: {t}':'המהלך סומן לבד: {t}','Context {a}k {>} {b}k':'הקשר {a}k {>} {b}k',
@@ -466,7 +476,7 @@ function init(){
    {id:'s4',p:'livewise',name:'claude · menu-titles',state:'idle',ctx:34,lines:[['u','> open a PR for the menu title fix'],['c','Draft PR #2 opened. I did not merge it.']],todos:[]},
    {id:'s5',p:'cymatik',name:'claude · fm-operator',state:'idle',ctx:121,lines:[['u','> where do we stand?'],['c','FM operator renders; envelope is not wired. Last commit 9 days ago.']],todos:[[1,'Operator DSP'],[0,'Wire envelope']]}];
   S={lang:S?S.lang:'he',view:'today',viewer:ME,day:'pick',budget:'half',picks:['partgeist','dorcula','outerwordy'],run:[],proj:null,cur:null,from:'today',sess:'s1',
-     ptab:'moves',side:true,sheet:null,stab:'over',nkind:'idea',
+     ptab:'moves',side:true,sheet:null,stab:'over',nkind:'idea',ask:null,
      xp:340,streak:6,todayDone:0,reasons:S?S.reasons:true,flash:null,inp:{},focus:null,showLater:false};
 }
 const proj=id=>P.find(p=>p.id===id),move=id=>M.find(m=>m.id===id),sess=id=>X.find(s=>s.id===id);
@@ -547,6 +557,12 @@ function act(a,d){
   else if(a==='nkind')S.nkind=d.v;
   else if(a==='addnote'){const v=(S.inp.note||'').trim();if(!v)return;proj(S.sheet).notes.unshift([S.nkind,v,ME,'just now']);S.inp.note='';S.focus='note'}
   else if(a==='promote'){const p=proj(S.sheet),n=p.notes.splice(+d.i,1)[0];M.push({id:'u'+M.length,p:p.id,t:n[1],size:'S',kind:'code',why:'It started as an idea in the notebook.',done:false,st:'todo',by:null});p.total++;S.stab='moves';toast(L('The idea is now a move'))}
+  else if(a==='ask'){const v=(S.inp.askq||'').trim();if(!v){toast(L('Type something first'));return}S.ask={pid:d.pid,q:v,mode:d.mode,state:'run'};S.inp.askq='';const k=S.ask;later(()=>{k.state='done'},1500)}
+  else if(a==='askdrop')S.ask=null;
+  else if(a==='askapply'){const k=S.ask,p=proj(k.pid),i=M.findIndex(m=>m.p===p.id&&!m.done&&mine(m)&&m.st==='todo'),nm={id:'u'+M.length,p:p.id,t:k.q,size:'S',kind:'code',why:'It started as an idea in the notebook.',done:false,st:'todo',by:null};
+    i<0?M.push(nm):M.splice(i,0,nm);p.total++;p.notes.unshift(['idea',k.q,ME,'just now']);S.ask=null;toast(L('Moves updated'))}
+  else if(a==='asksave'){proj(S.ask.pid).notes.unshift(['doc',S.ask.q,ME,'just now']);S.ask=null;toast(L('Saved to the notebook'))}
+  else if(a==='asksess'){const k=S.ask;S.ask=null;openProj(k.pid,null,'session');let x=X.find(x=>x.p===k.pid&&x.ctx!==null&&x.state!=='needs');if(!x)x=newSess(k.pid,true);S.sess=x.id;say(x,k.q,'Picking up from the quick answer. Ask away.')}
   else if(a==='open')openProj(d.id,d.m,d.t);
   else if(a==='opensess'){const x=sess(d.id);openProj(x.p,null,'session');S.sess=x.id}
   else if(a==='startmove')startMove(d.id);
@@ -592,6 +608,27 @@ function mgroups(pid){
   const ms=M.filter(m=>m.p===pid),G=[['Doing',m=>!m.done&&m.st==='doing','cyan'],['Up next',m=>!m.done&&m.st==='todo','violet'],['Come back to',m=>!m.done&&m.st==='back','amber'],['Done',m=>m.done,'green']];
   return G.map(g=>{const xs=ms.filter(g[1]);return xs.length?'<div class="grp" style="--c:var(--'+g[2]+')"><div class="px lab">'+E(g[0])+' '+xs.length+'</div>'+xs.map(mrow).join('')+'</div>':''}).join('')+
    '<div class="tin"><input type="text" dir="auto" id="newmove" data-inp="newmove" data-enter="addmove" placeholder="'+E('Add a move…')+'" aria-label="'+E('New move')+'" value="'+esc(S.inp.newmove||'')+'"><button class="btn t sm" style="--c:var(--violet)" data-a="addmove">'+E('Add')+'</button></div>';
+}
+
+/* One line to Claude, one result card back. Not a chat: a longer talk continues in the terminal. */
+function askBar(p,ctx,mode,n){
+  if(S.viewer!==ME)return '';
+  const a=S.ask&&S.ask.pid===p.id?S.ask:null,sess3='<button class="btn t sm" style="--c:var(--violet)" data-a="asksess">'+E('Continue in a session {>}')+'</button>';
+  let res='';
+  if(a&&a.state==='run')res='<div class="askres"><div class="row"><i class="dot spin" style="--c:var(--violet)"></i><b>'+E('Claude is on it…')+'</b><span class="mono" dir="auto">'+esc(a.q)+'</span></div></div>';
+  else if(a&&a.mode==='moves'){const f=M.find(m=>m.p===p.id&&!m.done&&mine(m)&&m.st==='todo');
+    res='<div class="askres"><div class="px lab" style="margin:0">'+E('Claude suggests')+'</div>'+
+     '<div class="note">'+pill('+ '+E('new move'),'green')+'<span class="tt" dir="auto">'+esc(a.q)+'</span><span class="mono">S</span></div>'+
+     (f?'<div class="note">'+pill(E('placed before'),'cyan')+'<span class="tt" dir="auto">'+E(f.t)+'</span></div>':'')+
+     '<div class="note">'+pill('+ '+E('kept as an idea in the notebook'),'pink')+'</div>'+
+     '<div class="row"><button class="btn fin sm" data-a="askapply">'+E('Apply')+'</button>'+sess3+'<button class="btn quiet sm" data-a="askdrop">'+E('Discard')+'</button></div></div>'}
+  else if(a)res='<div class="askres"><div class="px lab" style="margin:0">'+E('Claude answers')+'</div><div class="mono" dir="auto">'+esc(a.q)+'</div><p>'+E('This is where the short answer appears. In the app it is one quick Claude run in the project folder, with the plan, the moves and the notebook as context.')+'</p>'+
+     '<div class="row"><button class="btn pinkb sm" data-a="asksave">'+E('Save to notebook')+'</button>'+sess3+'<button class="btn quiet sm" data-a="askdrop">'+E('Dismiss')+'</button></div></div>';
+  const b=(m,cls)=>'<button class="btn sm'+cls+'" data-a="ask" data-pid="'+p.id+'" data-mode="'+m+'">'+E(m==='moves'?'Update the moves':'Ask')+'</button>';
+  return '<div class="askbar tint" style="--c:var(--violet)"><div class="px lab" style="margin:0">'+E('Tell Claude')+w(n)+'</div>'+res+
+   '<div class="row"><input type="text" dir="auto" style="flex:1" id="askq-'+ctx+'" data-inp="askq" data-enter="ask" data-pid="'+p.id+'" data-mode="'+mode+'" placeholder="'+E('An idea, a question, something to look into…')+'" aria-label="'+E('Tell Claude')+'" value="'+esc(S.inp.askq||'')+'">'+
+   (mode==='moves'?b('moves','')+b('ask',' t" style="--c:var(--violet)'):b('ask',' vio')+b('moves',' t" style="--c:var(--cyan)'))+'</div>'+
+   '<div class="mono">'+E('Nothing changes until you apply. A longer talk continues in the terminal.')+'</div></div>';
 }
 
 /* ---------- views ---------- */
@@ -683,7 +720,7 @@ function vProj(){
   else if(m)strip='<div class="nextstrip" style="--c:var(--cyan)"><span class="px">'+E(m.st==='doing'?'Doing':'Next')+w(2)+'</span><div class="m" dir="auto">'+E(m.t)+'</div>'+kindPill(m)+mbtns(m,true)+'</div>';
   else strip='<div class="nextstrip" style="--c:var(--fg3)"><span class="px">'+E('Next')+'</span><div class="m" style="color:var(--fg3)">'+E(p.done===p.total?'Shipped. Nothing open.':'No next move yet. Add one below.')+'</div></div>';
   let body;
-  if(!tabS)body='<div class="cols"><div class="panel stack" style="gap:12px">'+mgroups(p.id)+'</div><aside class="stack">'+
+  if(!tabS)body='<div class="cols"><div class="stack"><div class="panel stack" style="gap:12px">'+mgroups(p.id)+'</div>'+askBar(p,'p','moves',8)+'</div><aside class="stack">'+
      '<div class="panel tint" style="--c:var(--pink)"><div class="px lab">'+E('Notebook {n}',{n:p.notes.length})+w(4)+'</div>'+(p.notes.length?p.notes.slice(0,4).map(n=>'<div class="note">'+pill(E(n[0]),'pink')+'<span class="tt" dir="auto">'+E(n[1])+'</span></div>').join(''):'<p class="mono">'+E('Nothing saved yet.')+'</p>')+
       '<button class="btn t sm" style="--c:var(--pink);margin-top:10px" data-a="sheet" data-id="'+p.id+'" data-t="notes">'+E('Open notebook')+'</button></div>'+
      (p.who.length>1?'<div class="panel tint" style="--c:var(--sky)"><div class="px lab">'+E('Together')+'</div><div class="row">'+av('alina')+av('dor',!!p.dorLive)+'<span class="mono" style="flex:1;min-width:120px">'+(p.dorLive?E('Dor is here now · {m}',{m:L(p.dorLive)}):E('Dor was here {t}',{t:L(p.last)}))+'</span></div></div>':'')+
@@ -756,7 +793,7 @@ function sheet(){
   return '<div class="scrim" data-a="closesheet"></div><div class="sheetp" role="dialog" aria-modal="true" aria-label="'+p.title+'">'+
    '<div class="shead"><div class="row">'+sig(p.id,p.dom,p.done/p.total,6)+'<div style="flex:1;min-width:160px"><div class="mono">'+E(p.dom)+' · '+E(p.stage)+(p.who.length>1?' · '+E('shared with Dor'):'')+'</div><h3>'+p.title+w(1)+'</h3></div><button class="btn quiet" data-a="closesheet" aria-label="'+E('Close')+'">✕</button></div>'+
     '<div class="seg big">'+[['over','Overview','cyan'],['moves','Moves {n}','violet'],['notes','Notebook {n}','pink']].map(t=>'<button class="'+(S.stab===t[0]?'on':'')+'" style="--c:var(--'+t[2]+')" data-a="stab" data-v="'+t[0]+'">'+E(t[1],{n:t[0]==='moves'?o.length:p.notes.length})+'</button>').join('')+'</div></div>'+
-   '<div class="sbody">'+body+'</div>'+
+   '<div class="sbody">'+body+askBar(p,'s',S.stab==='moves'?'moves':'ask',7)+'</div>'+
    '<div class="sfoot"><span class="mono">'+E('Esc closes')+'</span><span style="flex:1"></span><button class="btn t sm" style="--c:var(--violet)" data-a="open" data-id="'+p.id+'">'+E('Open project')+'</button>'+
     (pickable?'<button class="btn t sm" style="--c:var(--cyan)" data-a="pick" data-id="'+p.id+'">'+E(on?'✓ In today':'Add to today')+'</button>':'')+
     (me&&o[0]?mbtns(o.find(m=>m.st==='doing')||o[0],true)+w(6):'')+'</div></div>';
@@ -781,7 +818,8 @@ const WHY={
   '<b>The things you meant to revisit are on the first tab, in pink,</b> because that is the question you open a resting project with.',
   '<b>Ideas, links and docs save in one field.</b> Pick the kind, type, Enter.',
   '<b>An idea becomes a move in one click</b> when it is ready, so the notebook does not turn into a second to-do list.',
-  '<b>The footer ends on the action.</b> Open project and Add to today are outlined; the filled button starts the next move.'],
+  '<b>The footer ends on the action.</b> Open project and Add to today are outlined; the filled button starts the next move.',
+  '<b>Tell Claude sits at the end of every tab,</b> after you have read what is there. One line in, one card back. On the Moves tab the main button is Update the moves and the card is a proposal you apply or discard; on the other tabs it is Ask and the answer can be saved to the notebook. Either can continue as a real session.'],
  field:['<b>One board instead of four screens.</b> Each lane has its own colour wash, so you know where you are without reading the heading.',
   '<b>A card shows the next move, the session state and who shares it.</b> A blue pill means Dor is in it right now.',
   '<b>A card opens the popup first.</b> Peeking is cheaper than entering; the popup footer takes you in.'],
@@ -791,7 +829,8 @@ const WHY={
   '<b>The notebook is beside the moves, in pink,</b> where an idea turns into the next step.',
   '<b>Context sits beside the session it measures,</b> with Compact right after the number.',
   '<b>Under the terminal are a few buttons that type for you.</b> There is no chat box: you type in the terminal itself, which stays left-to-right.',
-  '<b>After Done, the next move in your run is offered</b> with its own start button.'],
+  '<b>After Done, the next move in your run is offered</b> with its own start button.',
+  '<b>Tell Claude is under the moves,</b> because that is where an idea shows up: while looking at the list. Claude proposes the change and nothing moves until you apply it.'],
  sessions:['<b>Three boxes, three colours:</b> amber needs you, violet working, grey idle.',
   '<b>Compact appears on the row only when it matters.</b>',
   '<b>Open project is next to the session name.</b>',
@@ -832,6 +871,6 @@ document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.inp;if(k)S.inp[k]=e.target.value});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&S.sheet){act('closesheet',{});return}
-  if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter){e.preventDefault();act(e.target.dataset.enter,{})}});
+  if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.enter){e.preventDefault();act(e.target.dataset.enter,e.target.dataset)}});
 init();render();
 </script>

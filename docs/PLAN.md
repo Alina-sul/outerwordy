@@ -1,7 +1,7 @@
 # Plan: Outerwordy, next version
 
 Written 2026-11-21. Design reference: `docs/design-next.html` (open it in a browser; the same page
-is published at https://claude.ai/artifact/YGN9mMS86MiSb1zr5T6edQ). The prototype is the source of
+is published at https://claude.ai/artifact/R2CHh4m5xFJBg5ZnNEBTTK). The prototype is the source of
 truth for layout, wording and colour; this file is the source of truth for order and scope.
 
 ## Goal
@@ -24,8 +24,11 @@ app, and progress that is visible and rewarding. It has to hold attention withou
 7. **Session sync.** Needs you, working, idle, context size and a Compact button per session.
 8. **Together.** Dor's presence on shared projects and a read-only view of each other's day.
 9. **Hebrew by default,** and colour that means one thing everywhere (key in the design page).
+10. **Tell Claude.** One line in the project popup and under the moves: an idea comes back as a
+    proposed change to the moves that is applied or discarded, a question comes back as a short
+    answer that can be saved to the notebook, and either can continue as a session (section below).
 
-Out of scope here: any chat UI, a server or realtime channel, a phone app, the Tauri updater and
+Out of scope here: a multi-turn chat window, a server or realtime channel, a phone app, the Tauri updater and
 signing (already on the backlog, unchanged).
 
 ## Shared data: GitHub is the only transport
@@ -75,6 +78,23 @@ to switch, cheapest first:
 
 The Sessions screen is the fourth way: it lists every open terminal and opens its project.
 
+## Tell Claude
+
+One input, one result card; not a chat. The bar sits at the end of each popup tab and under the
+moves on the project page, because an idea or a question shows up while reading those.
+
+- **Update the moves.** The app runs Claude once, headless, in the project folder, with the plan,
+  the moves and the notebook as context, and asks for an `outerwordy/v1` envelope. The answer is
+  shown with the existing preview (`preview_envelope`, as the paste sheet does): what is added,
+  changed or reordered. Nothing is written until Apply.
+- **Ask.** Same run, plain text back. The card offers Save to notebook (a doc under
+  `projects/<id>/notes/`), Continue in a session, or Dismiss.
+- **Continue in a session.** Resumes that same run in the terminal (`claude --resume`), so a quick
+  question can grow into an investigation without retyping. Before milestone 2 it opens the
+  external terminal.
+- A run is local to the Mac and uses the Claude Code login already there. One run at a time per
+  project; the bar shows it working and the app stays usable.
+
 ## Milestones and tasks
 
 Each task is one focused change (roughly 150 to 400 lines) with its tests. Order inside a milestone
@@ -102,6 +122,13 @@ matters; milestones 1 and 2 can overlap once milestone 0 is done.
 - [ ] 1.7 Project popup: overview (computed status), moves, notebook; an idea becomes a move in one click
 - [ ] 1.8 Project page: split `OpenProject.svelte` into a folder; Moves is the main tab; today's drawers move under Details
 - [ ] 1.9 Switching: recent strip, upgraded Jump, ⌃Tab and ⌘[ ⌘] history
+
+### 1b · Tell Claude (after milestone 1; does not need the embedded terminal)
+
+- [ ] 1b.0 Spike: one headless Claude run from Rust in a project folder; confirm the flags for a single prompt, structured output and the session id needed to resume
+- [ ] 1b.1 `ask.rs`: build the context (plan, moves, notebook), run Claude once, return text or a parsed envelope; one run per project; tested against a fake binary
+- [ ] 1b.2 Tell Claude bar and result card: working state, proposal through the existing envelope preview with Apply and Discard, answer with Save to notebook
+- [ ] 1b.3 Place the bar in the popup tabs and under the moves; Continue in a session resumes the run in a terminal
 
 ### 2 · Embedded terminal
 

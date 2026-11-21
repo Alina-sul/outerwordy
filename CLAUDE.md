@@ -22,7 +22,7 @@ crates/core      ow-core: model, derived stage, sigil (creature) generator, patc
                  Claude session scanner, terminal launcher, config
 crates/cli       ow: thin argument parsing over the core
 apps/desktop     Svelte front end (src/) + Tauri shell (src-tauri/, commands over the core)
-docs/            DECISIONS.md, the design page export
+docs/            PLAN.md (next version), DECISIONS.md, CONTRACT.md, the design page exports
 ```
 
 ## Conventions

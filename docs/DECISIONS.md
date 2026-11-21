@@ -28,3 +28,12 @@ One setting drives UI strings, direction and the language the assistants write i
 with identical keys enforced by TypeScript. Logical CSS only. Hebrew glyphs from Miriam Libre;
 the pixel face is used only for Latin labels. Fonts are bundled as woff2 because the Tauri CSP
 allows no external hosts.
+
+## 2026-11-21 — Shared data stays on GitHub; one small file per thing
+
+Alina decided that for the two of us sync at the GitHub level is enough: no server, no live
+channel. The next version adds moves, notes and daily runs, which change far more often than a
+project record, so each gets its own file (`projects/<id>/moves/`, `projects/<id>/notes/`,
+`days/<login>/`). Files owned by one person cannot conflict; for the rest the local change is
+re-applied over the pulled one and the newer `updatedAt` wins. Accepted latency is about a minute.
+Terminal sessions and their state never leave the Mac. Full plan in `docs/PLAN.md`.

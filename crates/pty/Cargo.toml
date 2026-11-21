@@ -1,0 +1,12 @@
+[package]
+name = "ow-pty"
+description = "Outerwordy terminal host: one detached process per terminal session, reached over a unix socket"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"

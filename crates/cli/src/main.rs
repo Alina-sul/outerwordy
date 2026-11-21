@@ -50,7 +50,7 @@ impl Args {
         let mut it = raw.into_iter().peekable();
         while let Some(a) = it.next() {
             if let Some(name) = a.strip_prefix("--") {
-                let takes_value = !matches!(name, "json" | "dry-run" | "off" | "help");
+                let takes_value = !matches!(name, "json" | "dry-run" | "off" | "help" | "own");
                 let value = if takes_value { it.next() } else { None };
                 flags.push((name.to_owned(), value));
             } else {
@@ -70,8 +70,21 @@ impl Args {
     }
 }
 
+/// `ow pty-host <socket> <cwd> <cols> <rows> -- <program> [args…]`: becomes the detached host
+/// of one terminal session. Started by the app, not typed by hand, so it is not in the help.
+fn pty_host(raw: &[String]) -> Result<()> {
+    let split = raw.iter().position(|a| a == "--").ok_or_else(|| anyhow!("pty-host needs `--` before the program"))?;
+    let [sock, cwd, cols, rows] = &raw[..split] else { bail!("pty-host needs a socket, a folder, columns and rows") };
+    let spec = ow_pty::Spec { sock: sock.into(), cwd: cwd.into(), cols: cols.parse()?, rows: rows.parse()?, argv: raw[split + 1..].to_vec() };
+    ow_pty::host::run(&spec).context("terminal host")
+}
+
 fn run() -> Result<()> {
-    let args = Args::parse(std::env::args().skip(1).collect());
+    let raw: Vec<String> = std::env::args().skip(1).collect();
+    if raw.first().map(String::as_str) == Some("pty-host") {
+        return pty_host(&raw[1..]);
+    }
+    let args = Args::parse(raw);
     let cmd = args.positional.first().map(String::as_str).unwrap_or("help");
     if args.has("help") || cmd == "help" {
         print!("{HELP}");

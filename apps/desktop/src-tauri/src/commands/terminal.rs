@@ -75,17 +75,23 @@ pub fn term_list() -> Vec<TermView> {
 }
 
 /// Starts a new session in a project's folder. For a Claude session `prompt` becomes its first
-/// message and `move_id` records which move it was started for.
+/// message and `move_id` records which move it was started for. `resume` opens an existing
+/// Claude conversation instead (one from Tell Claude, or from the project's session list).
 #[tauri::command(async)]
-pub fn term_start(state: State<AppState>, project: String, kind: TermKind, prompt: Option<String>, move_id: Option<String>) -> CmdResult<TermView> {
+pub fn term_start(state: State<AppState>, project: String, kind: TermKind, prompt: Option<String>, move_id: Option<String>, resume: Option<String>) -> CmdResult<TermView> {
     let p = Store::open(config(&state).data_dir).load(&project).map_err(err)?.ok_or_else(|| format!("no project {project}"))?;
     let dir = p.local_path.ok_or("this project has no local folder yet; add one in its details")?;
     let cwd = repo::expand_home(&dir);
     if !cwd.is_dir() {
         return Err(format!("the project folder {} does not exist on this Mac", cwd.display()));
     }
-    let term = Term { id: uuid::Uuid::new_v4().to_string(), project, kind, cwd: cwd.to_string_lossy().into_owned(), created_at: Utc::now(), move_id };
-    start_host(&term, false, prompt.as_deref())?;
+    let resuming = resume.is_some() && kind == TermKind::Claude;
+    let id = resume.filter(|_| resuming).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let term = Term { id, project, kind, cwd: cwd.to_string_lossy().into_owned(), created_at: Utc::now(), move_id };
+    // A conversation that is already open in a terminal is shown, not started twice.
+    if !ow_pty::alive(&terms::sock_path(&term.id)) {
+        start_host(&term, resuming, prompt.as_deref())?;
+    }
     terms::add(&terms::registry_path(), term.clone()).map_err(err)?;
     Ok(view(term))
 }

@@ -1,0 +1,70 @@
+// Hand-mirrored from crates/core (`terms.rs`, `session_state.rs`, `ask.rs`) and the Tauri
+// terminal commands. Keep in step when the Rust side changes.
+
+import type { Preview } from "$lib/types";
+
+export type TermKind = "claude" | "shell";
+export type Activity = "idle" | "running" | "needs" | "ended";
+/** What a waiting session wants from the person. */
+export type NeedKind = "plan" | "question" | "permission" | "notice";
+
+export interface Need {
+  kind: NeedKind;
+  text: string;
+}
+
+export interface Todo {
+  text: string;
+  done: boolean;
+}
+
+/** What Claude is doing in one terminal, as its hooks last reported. */
+export interface SessionState {
+  term: string;
+  activity: Activity;
+  need: Need | null;
+  /** While running: the tool in use, when known. */
+  tool: string | null;
+  /** Tokens in the conversation after the latest turn. */
+  contextTokens: number | null;
+  todos: Todo[];
+  at: string | null;
+}
+
+/** One terminal this Mac has open. A Claude terminal's id is also its Claude session id. */
+export interface Term {
+  id: string;
+  project: string;
+  kind: TermKind;
+  cwd: string;
+  createdAt: string;
+  /** The move this session was started for. */
+  moveId?: string;
+  /** Whether its program is still running. */
+  alive: boolean;
+  state: SessionState | null;
+}
+
+export type AskMode = "moves" | "ask";
+
+/** What one Tell Claude run produced. */
+export interface AskReply {
+  text: string;
+  /** Resume this in a terminal to keep talking. */
+  sessionId: string | null;
+  /** The proposed change, to apply unchanged when accepted. */
+  envelope: string | null;
+  preview: Preview | null;
+  /** Why a proposal could not be previewed. */
+  previewError: string | null;
+}
+
+/** How to start a session. */
+export interface StartOptions {
+  /** A Claude session's first message. */
+  prompt?: string;
+  /** The move it is started for. */
+  moveId?: string;
+  /** An existing Claude conversation to reopen instead of starting a new one. */
+  resume?: string;
+}

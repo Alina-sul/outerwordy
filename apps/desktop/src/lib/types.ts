@@ -75,6 +75,8 @@ export interface Presence {
   at: string;
   project?: string;
   machine: string;
+  /** The move this person has in progress, as text. */
+  doing?: string;
 }
 
 export interface Project {
@@ -102,6 +104,103 @@ export interface Project {
   touched?: { at: string; by: string; via: string };
 }
 
+export type MoveState = "todo" | "doing" | "back" | "done";
+export type Size = "S" | "M" | "L";
+/** Who does the work: a Claude session, a person away from the terminal, or an answer to a waiting session. */
+export type MoveKind = "claude" | "own" | "answer";
+
+/** One small piece of work in a project. */
+export interface Move {
+  id: string;
+  text: string;
+  state: MoveState;
+  size: Size;
+  kind: MoveKind;
+  order: number;
+  /** Who is on it while it is doing or waiting to be come back to. */
+  by?: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string;
+  startedAt?: string;
+  doneAt?: string;
+  doneBy?: string;
+}
+
+export type NoteKind = "idea" | "link" | "doc";
+
+/** A notebook entry: an idea to come back to, a link, or a doc. */
+export interface Note {
+  id: string;
+  kind: NoteKind;
+  title: string;
+  url?: string;
+  body: string;
+  by: string;
+  at: string;
+}
+
+export type Budget = "quick" | "half" | "full";
+
+export interface MoveRef {
+  project: string;
+  id: string;
+}
+
+/** One person's run for one day. */
+export interface DayRun {
+  login: string;
+  date: string;
+  budget: Budget;
+  projects: string[];
+  moves: MoveRef[];
+  updatedAt: string;
+}
+
+export type Reason =
+  | "session-waiting"
+  | "close-to-done"
+  | "in-motion"
+  | "pr-waiting"
+  | "went-quiet"
+  | "has-moves"
+  | "nothing-planned";
+
+/** Why a project is offered for today; `n` is the number its sentence needs (moves, PRs, days). */
+export interface Suggestion {
+  id: string;
+  reason: Reason;
+  n: number;
+  picked: boolean;
+}
+
+/** What a person's moves add up to. Derived by the core, never stored. */
+export interface Standing {
+  login: string;
+  xp: number;
+  level: number;
+  intoLevel: number;
+  streak: number;
+  doneToday: number;
+  /** Finished moves per day for the last seven days, today last. */
+  week: number[];
+}
+
+export interface PersonDay {
+  login: string;
+  run: DayRun | null;
+  standing: Standing;
+  onProject: string | null;
+  doing: string | null;
+}
+
+export interface Today {
+  date: string;
+  me: PersonDay;
+  others: PersonDay[];
+  suggestions: Suggestion[];
+}
+
 export interface Session {
   id: string;
   cwd: string;
@@ -120,8 +219,14 @@ export interface ProjectView {
   lastSessionAt?: string;
   repo?: RepoInfo;
   plan?: Plan;
-  planSource?: "github" | "plan.md" | "record";
+  planSource?: "github" | "plan.md" | "moves" | "record";
   liveOthers: string[];
+  /** In list order, without removed ones. */
+  moves: Move[];
+  /** Newest first, without removed ones. */
+  notes: Note[];
+  /** The move in hand, else the first open one, else the record's `next`. */
+  next?: string;
 }
 
 export interface Config {
@@ -154,6 +259,7 @@ export interface Field {
   people: GhUser[];
   candidates: Candidate[];
   presence: Presence[];
+  today: Today;
 }
 
 export interface Change {
@@ -173,6 +279,8 @@ export interface SyncReport {
   pulled: boolean;
   committed?: string;
   pushed: boolean;
+  /** The pull brought in someone else's changes. */
+  changed: boolean;
   warnings: string[];
 }
 
@@ -190,5 +298,32 @@ export interface ReviewItem {
 }
 
 /** Fields a patch may carry; `null` clears one. `stage` is a hint the core translates into facts. */
-export type Patch = { [K in keyof Omit<Project, "id">]?: Project[K] | null } & { stage?: Stage };
+export type Patch = { [K in keyof Omit<Project, "id">]?: Project[K] | null } & {
+  stage?: Stage;
+  moves?: MovePatch[];
+  notes?: NotePatch[];
+};
+
+/** One item of `project.moves`: with a known `id` it changes that move, without one it adds a move. */
+export interface MovePatch {
+  id?: string;
+  text?: string;
+  state?: MoveState;
+  size?: Size;
+  kind?: MoveKind;
+  by?: string | null;
+  dropped?: boolean;
+  /** Place the move just before this move id. */
+  before?: string;
+}
+
+/** One item of `project.notes`. */
+export interface NotePatch {
+  id?: string;
+  kind?: NoteKind;
+  title?: string;
+  url?: string | null;
+  body?: string;
+  dropped?: boolean;
+}
 export type Op = "upsert" | "archive" | "replace";

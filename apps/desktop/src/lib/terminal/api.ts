@@ -1,0 +1,75 @@
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import * as mock from "./mock";
+import type { AskMode, AskReply, StartOptions, Term, TermKind } from "./types";
+
+/** Outside the Tauri shell the terminal layer serves a small imitation, so the UI stays clickable. */
+const native = "__TAURI_INTERNALS__" in window;
+
+/** What a host sends an attached window: bytes the program printed, or its exit code. */
+export interface TermHandlers {
+  onOutput: (bytes: Uint8Array) => void;
+  onExit: (code: number) => void;
+}
+
+/** Every terminal this Mac remembers, oldest first. */
+export const termList = () => (native ? invoke<Term[]>("term_list") : mock.termList());
+
+/** Starts a session in a project's folder (or reopens an existing Claude conversation). */
+export const termStart = (project: string, kind: TermKind, options: StartOptions = {}) =>
+  native
+    ? invoke<Term>("term_start", {
+        project,
+        kind,
+        prompt: options.prompt ?? null,
+        moveId: options.moveId ?? null,
+        resume: options.resume ?? null,
+      })
+    : mock.termStart(project, kind, options);
+
+/**
+ * Connects to a terminal and streams its output, starting with the recent scrollback. A session
+ * whose program is gone is started again first. Call `termDetach` when it leaves the screen.
+ */
+export async function termAttach(
+  id: string,
+  cols: number,
+  rows: number,
+  handlers: TermHandlers,
+): Promise<void> {
+  if (!native) return mock.termAttach(id, handlers);
+  const onEvent = new Channel<ArrayBuffer | { exit: number }>();
+  onEvent.onmessage = (message) => {
+    if (message instanceof ArrayBuffer) handlers.onOutput(new Uint8Array(message));
+    else handlers.onExit(message.exit);
+  };
+  await invoke<void>("term_attach", { id, cols, rows, onEvent });
+}
+
+/** Types into a terminal, on screen or not. */
+export const termWrite = (id: string, data: string) =>
+  native ? invoke<void>("term_write", { id, data }) : mock.termWrite(id, data);
+
+export const termResize = (id: string, cols: number, rows: number) =>
+  native ? invoke<void>("term_resize", { id, cols, rows }) : Promise.resolve();
+
+/** Lets go of a terminal that left the screen. Its program keeps running. */
+export const termDetach = (id: string) =>
+  native ? invoke<void>("term_detach", { id }) : mock.termDetach(id);
+
+/** Ends the program and forgets the terminal. */
+export const termEnd = (id: string) =>
+  native ? invoke<void>("term_end", { id }) : mock.termEnd(id);
+
+/** One headless Claude run in the project's folder: an answer, or a proposed change to its moves. */
+export const ask = (project: string, mode: AskMode, text: string) =>
+  native ? invoke<AskReply>("ask", { project, mode, text }) : mock.ask(project, mode, text);
+
+/**
+ * Calls `handler` with the full terminal list whenever any session changes state. Returns the
+ * function that stops listening.
+ */
+export async function onSessions(handler: (terms: Term[]) => void): Promise<() => void> {
+  if (!native) return mock.onSessions(handler);
+  return listen<Term[]>("sessions", (event) => handler(event.payload));
+}

@@ -216,18 +216,24 @@ class FieldStore {
   }
 
   /**
-   * Turns every found repo into a project, for a first run on a Mac full of repos. Lands on the
-   * field, where they all are; one that fails stays in the list with its reason shown.
+   * Turns several found repos into projects and says how many. It stays on the screen it was
+   * called from; one that fails stays in the found list with its reason shown.
    */
-  async addAllCandidates(): Promise<void> {
+  async addCandidates(paths: string[]): Promise<number> {
     let added = 0;
-    for (const candidate of [...this.candidates]) {
-      if (await this.adopt(candidate.path)) added += 1;
+    for (const path of paths) {
+      if (await this.adopt(path)) added += 1;
     }
-    if (added) {
-      this.say(i18n.t("discover.added", { n: added }));
-      nav.go("field");
+    if (added) this.say(i18n.t("discover.added", { n: added }));
+    return added;
+  }
+
+  /** Applies envelopes in order and stops at the first that fails, which stays reported. */
+  async applyAll(envelopes: string[]): Promise<boolean> {
+    for (const envelope of envelopes) {
+      if (!(await this.applyText(envelope))) return false;
     }
+    return true;
   }
 
   /** Stops offering a found repo. */

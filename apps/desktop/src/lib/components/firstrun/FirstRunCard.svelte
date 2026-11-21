@@ -1,62 +1,56 @@
 <script lang="ts">
-  import { chatgptPrompt } from "$lib/chatgptPrompt";
+  import { onMount } from "svelte";
   import { field } from "$lib/stores/field.svelte";
-  import { nav } from "$lib/stores/nav.svelte";
+  import { FIRST_RUN_STEPS, firstRun, type FirstRunStep } from "$lib/stores/firstRun.svelte";
   import { t } from "$lib/i18n/index.svelte";
-  import AssessAll from "./AssessAll.svelte";
+  import StepAssess from "./StepAssess.svelte";
+  import StepChatgpt from "./StepChatgpt.svelte";
+  import StepProjects from "./StepProjects.svelte";
 
-  const found = $derived(field.candidates.length);
+  const COLOR: Record<FirstRunStep, string> = {
+    projects: "cyan",
+    assess: "violet",
+    chatgpt: "pink",
+  };
 
-  async function copyPrompt() {
-    await navigator.clipboard.writeText(chatgptPrompt(field.projects, field.config?.lang ?? "en"));
-    field.say(t("first.chatgpt.copied"));
-  }
+  // With nothing left to pick, the card opens on the step that still has work in it.
+  onMount(() => {
+    if (firstRun.step === "projects" && !field.candidates.length && field.projects.length)
+      firstRun.go("assess");
+  });
 
   function done() {
     if (field.config) void field.saveConfig({ ...field.config, firstRunDone: true });
   }
 </script>
 
-<!-- Three steps in the order they feed each other: first the projects that exist on this Mac,
-     then the ideas that only ChatGPT remembers, then Claude reading the folders to say where each
-     one really stands. Each step has its own colour so the card never reads as one block. -->
+<!-- One step on screen at a time, in the order they feed each other: the projects on this Mac,
+     then Claude reading them, then the ideas only ChatGPT remembers (its prompt names the
+     projects, so it comes last). Every step happens here; nothing sends the person elsewhere. -->
 <div class="panel tint stack" style="--c:var(--amber)">
   <div class="row">
     <div class="pixel lab flat">{t("first.title")}</div>
     <span class="grow"></span>
     <button class="btn quiet sm" onclick={done}>{t("first.done")}</button>
   </div>
-
-  <div class="lane stack" style="--c:var(--cyan)">
-    <div class="pixel lab flat">1 · {t("first.mac.title")}</div>
-    <p>{t(found ? "first.mac.found" : "first.mac.none", { n: found })}</p>
-    <div class="row">
-      {#if found}
-        <button class="btn sm" onclick={() => nav.go("discover")}>{t("first.mac.choose")}</button>
-        <button class="btn fin sm" onclick={() => field.addAllCandidates()}
-          >{t("discover.addAll", { n: found })}</button
-        >
-      {/if}
-      <button class="btn t sm" style="--c:var(--cyan)" onclick={() => nav.go("settings")}
-        >{t("first.mac.folders")}</button
+  <div class="seg big" role="tablist">
+    {#each FIRST_RUN_STEPS as step, i (step)}
+      <button
+        role="tab"
+        class:on={firstRun.step === step}
+        aria-selected={firstRun.step === step}
+        style="--c:var(--{COLOR[step]})"
+        onclick={() => firstRun.go(step)}>{i + 1} · {t(`first.step.${step}`)}</button
       >
-    </div>
+    {/each}
   </div>
-
-  <div class="lane stack" style="--c:var(--pink)">
-    <div class="pixel lab flat">2 · {t("first.chatgpt.title")}</div>
-    <p>{t("first.chatgpt.sub")}</p>
-    <div class="row">
-      <button class="btn pinkb sm" onclick={copyPrompt}>{t("first.chatgpt.copy")}</button>
-      <button class="btn t sm" style="--c:var(--pink)" onclick={() => (nav.overlay = "paste")}
-        >{t("first.chatgpt.import")}</button
-      >
-    </div>
-  </div>
-
-  <div class="lane stack" style="--c:var(--violet)">
-    <div class="pixel lab flat">3 · {t("first.assess.title")}</div>
-    <p>{t("first.assess.sub")}</p>
-    <AssessAll />
+  <div class="lane stack" style="--c:var(--{COLOR[firstRun.step]})">
+    {#if firstRun.step === "projects"}
+      <StepProjects />
+    {:else if firstRun.step === "assess"}
+      <StepAssess />
+    {:else}
+      <StepChatgpt ondone={done} />
+    {/if}
   </div>
 </div>

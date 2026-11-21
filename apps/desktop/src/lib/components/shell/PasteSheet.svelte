@@ -49,13 +49,9 @@
     if (!parts.length || busy) return;
     busy = true;
     const todo = [...parts];
-    for (const part of todo) {
-      if (!(await field.applyText(part.envelope))) {
-        busy = false;
-        return;
-      }
-    }
+    const applied = await field.applyAll(todo.map((part) => part.envelope));
     busy = false;
+    if (!applied) return;
     // One project opens on its page; a batch lands on the field, where all of them are.
     const [only, ...rest] = todo;
     if (only && !rest.length) nav.openProject(only.preview.id);

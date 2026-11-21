@@ -1,6 +1,6 @@
 # First run
 
-A new install opens on Today with a **First run** card. Its three steps bring the app up to what
+A new install opens on Today with a **First run** card: three steps, one on screen at a time, in the order projects, analyze, ChatGPT. Everything happens inside the card (`stores/firstRun.svelte.ts`), so a long analysis keeps running while you look elsewhere. The steps bring the app up to what
 is really going on; **Done, hide this** closes it, and Settings can show it again.
 
 ## Whose projects you see

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { field } from "$lib/stores/field.svelte";
+  import { nav } from "$lib/stores/nav.svelte";
   import { t, type Key } from "$lib/i18n/index.svelte";
   import { ago } from "$lib/format";
   import { sigilPreview } from "$lib/species";
@@ -10,8 +11,9 @@
   let adding = $state(false);
   async function addAll() {
     adding = true;
-    await field.addAllCandidates();
+    const added = await field.addCandidates(field.candidates.map((c) => c.path));
     adding = false;
+    if (added) nav.go("field");
   }
 </script>
 

@@ -4,9 +4,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use chrono::NaiveDate;
 use serde::Serialize;
 
-use crate::model::Project;
+use crate::merge;
+use crate::model::{DayRun, Move, Note, Project};
 use crate::{Error, Result};
 
 #[derive(Debug, Clone)]
@@ -90,12 +92,80 @@ impl Store {
         Ok(())
     }
 
-    fn git(&self, args: &[&str]) -> Result<String> {
+    fn project_dir(&self, id: &str) -> PathBuf {
+        self.root.join("projects").join(id)
+    }
+
+    /// Reads every `*.<ext>` file in a folder as `(file stem, text)`. A missing folder is empty.
+    fn read_dir_texts(dir: &Path, ext: &str) -> Vec<(String, String)> {
+        let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
+        rd.flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == ext))
+            .filter_map(|p| Some((p.file_stem()?.to_string_lossy().into_owned(), fs::read_to_string(&p).ok()?)))
+            .collect()
+    }
+
+    /// A project's moves in list order, dropped ones included. Unreadable files are skipped.
+    pub fn load_moves(&self, project: &str) -> Vec<Move> {
+        let mut moves: Vec<Move> = Self::read_dir_texts(&self.project_dir(project).join("moves"), "json")
+            .into_iter()
+            .filter_map(|(_, text)| serde_json::from_str(&text).ok())
+            .collect();
+        moves.sort_by(|a: &Move, b: &Move| a.order.total_cmp(&b.order).then_with(|| a.id.cmp(&b.id)));
+        moves
+    }
+
+    pub fn save_move(&self, project: &str, m: &Move) -> Result<()> {
+        let dir = self.project_dir(project).join("moves");
+        fs::create_dir_all(&dir)?;
+        fs::write(dir.join(format!("{}.json", m.id)), serde_json::to_string_pretty(m)? + "\n")?;
+        Ok(())
+    }
+
+    /// A project's notebook, newest first, dropped ones included.
+    pub fn load_notes(&self, project: &str) -> Vec<Note> {
+        let mut notes: Vec<Note> = Self::read_dir_texts(&self.project_dir(project).join("notes"), "md")
+            .into_iter()
+            .filter_map(|(id, text)| Note::parse(&id, &text).ok())
+            .collect();
+        notes.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.id.cmp(&b.id)));
+        notes
+    }
+
+    pub fn save_note(&self, project: &str, n: &Note) -> Result<()> {
+        let dir = self.project_dir(project).join("notes");
+        fs::create_dir_all(&dir)?;
+        fs::write(dir.join(format!("{}.md", n.id)), n.to_markdown())?;
+        Ok(())
+    }
+
+    fn day_file(&self, login: &str, date: NaiveDate) -> PathBuf {
+        self.root.join("days").join(login).join(format!("{date}.json"))
+    }
+
+    pub fn load_day(&self, login: &str, date: NaiveDate) -> Option<DayRun> {
+        serde_json::from_str(&fs::read_to_string(self.day_file(login, date)).ok()?).ok()
+    }
+
+    pub fn save_day(&self, run: &DayRun) -> Result<()> {
+        let path = self.day_file(&run.login, run.date);
+        fs::create_dir_all(path.parent().unwrap())?;
+        fs::write(path, serde_json::to_string_pretty(run)? + "\n")?;
+        Ok(())
+    }
+
+    /// Runs git in the data repo and returns its output exactly as printed.
+    fn git_raw(&self, args: &[&str]) -> Result<String> {
         let out = Command::new("git").arg("-C").arg(&self.root).args(args).output()?;
         if !out.status.success() {
             return Err(Error::Git(format!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim())));
         }
-        Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
+    fn git(&self, args: &[&str]) -> Result<String> {
+        self.git_raw(args).map(|s| s.trim().to_owned())
     }
 
     pub fn has_remote(&self) -> bool {
@@ -106,22 +176,70 @@ impl Store {
         self.git(&["status", "--porcelain"]).map(|s| !s.is_empty()).unwrap_or(false)
     }
 
-    /// Pull, commit whatever changed under `message`, push. Each step that fails becomes a
-    /// warning rather than an error, so the local write always survives a flaky network.
+    fn rebasing(&self) -> bool {
+        let git_dir = self.root.join(".git");
+        git_dir.join("rebase-merge").exists() || git_dir.join("rebase-apply").exists()
+    }
+
+    /// One version of a conflicted file: stage 1 is the common base, 2 upstream, 3 this Mac's.
+    fn staged(&self, stage: u8, path: &str) -> Option<String> {
+        self.git_raw(&["show", &format!(":{stage}:{path}")]).ok()
+    }
+
+    /// Finishes a pull that stopped on conflicts, settling each file with `merge::resolve`.
+    /// On any failure the rebase is aborted, which leaves the local commits exactly as they were.
+    fn finish_rebase(&self) -> Result<()> {
+        // Each replayed commit can stop once; the bound only guards against a loop that never ends.
+        for _ in 0..200 {
+            if !self.rebasing() {
+                return Ok(());
+            }
+            let conflicted = self.git(&["diff", "--name-only", "--diff-filter=U"])?;
+            for path in conflicted.lines().filter(|l| !l.is_empty()) {
+                let merged = merge::resolve(self.staged(1, path).as_deref(), self.staged(2, path).as_deref(), self.staged(3, path).as_deref());
+                match merged {
+                    Some(text) => {
+                        let file = self.root.join(path);
+                        if let Some(dir) = file.parent() {
+                            fs::create_dir_all(dir)?;
+                        }
+                        fs::write(file, text)?;
+                        self.git(&["add", "--", path])?;
+                    }
+                    None => {
+                        self.git(&["rm", "-q", "-f", "--", path])?;
+                    }
+                }
+            }
+            // A commit that became empty after merging is skipped instead of stopping the rebase.
+            if self.git(&["-c", "core.editor=true", "rebase", "--continue"]).is_err() && self.rebasing() {
+                self.git(&["rebase", "--skip"])?;
+            }
+        }
+        Err(Error::Git("the pull did not finish".into()))
+    }
+
+    /// Commit whatever changed under `message`, pull (settling conflicts), push. Each step that
+    /// fails becomes a warning rather than an error, so the local write always survives.
     pub fn sync(&self, message: &str) -> SyncReport {
         let mut r = SyncReport::default();
         let remote = self.has_remote();
-        if remote {
-            match self.git(&["pull", "--rebase", "--autostash", "-q"]) {
-                Ok(_) => r.pulled = true,
-                Err(e) => r.warnings.push(e.to_string()),
-            }
-        }
+        // Commit first: a pull then replays whole commits, which is what the conflict rules expect.
         if self.is_dirty() {
             let res = self.git(&["add", "-A"]).and_then(|_| self.git(&["commit", "-q", "-m", message]));
             match res {
                 Ok(_) => r.committed = Some(message.to_owned()),
                 Err(e) => r.warnings.push(e.to_string()),
+            }
+        }
+        if remote {
+            let pulled = self.git(&["pull", "--rebase", "-q"]).or_else(|e| if self.rebasing() { self.finish_rebase() } else { Err(e) }.map(|_| String::new()));
+            match pulled {
+                Ok(_) => r.pulled = true,
+                Err(e) => {
+                    let _ = self.git(&["rebase", "--abort"]);
+                    r.warnings.push(e.to_string());
+                }
             }
         }
         if remote {
@@ -157,5 +275,92 @@ mod tests {
         assert_eq!(report.committed.as_deref(), Some("demo: created"));
         assert!(!report.pushed);
         assert!(!store.is_dirty());
+    }
+
+    fn sh(dir: &Path, args: &[&str]) {
+        let ok = Command::new("git").arg("-C").arg(dir).args(args).output().unwrap().status.success();
+        assert!(ok, "git {args:?}");
+    }
+
+    /// Two clones of one bare repo, standing in for the two Macs.
+    fn two_clones(tmp: &Path) -> (Store, Store) {
+        let bare = tmp.join("remote.git");
+        fs::create_dir_all(&bare).unwrap();
+        sh(&bare, &["init", "-q", "--bare", "-b", "main"]);
+        let clone = |name: &str| {
+            let dir = tmp.join(name);
+            sh(tmp, &["clone", "-q", &bare.to_string_lossy(), name]);
+            sh(&dir, &["checkout", "-q", "-B", "main"]);
+            Store::open(dir)
+        };
+        let a = clone("a");
+        a.init().unwrap();
+        a.sync("init");
+        sh(a.root(), &["push", "-q", "-u", "origin", "main"]);
+        let b = clone("b");
+        sh(b.root(), &["pull", "-q", "origin", "main"]);
+        sh(b.root(), &["branch", "-q", "--set-upstream-to=origin/main", "main"]);
+        (a, b)
+    }
+
+    fn a_move(id: &str, state: &str, at: &str) -> Move {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "text": "T", "state": state, "createdAt": "2026-11-21T09:00:00Z", "createdBy": "alina", "updatedAt": at
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn moves_notes_and_days_roundtrip() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path());
+        store.init().unwrap();
+        let mut second = a_move("b", "todo", "2026-11-21T09:00:00Z");
+        second.order = 2.0;
+        let mut first = a_move("a", "todo", "2026-11-21T09:00:00Z");
+        first.order = 1.0;
+        store.save_move("p", &second).unwrap();
+        store.save_move("p", &first).unwrap();
+        assert_eq!(store.load_moves("p").iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["a", "b"]);
+        assert!(store.load_moves("none").is_empty());
+        let note = Note { id: "n1".into(), kind: Default::default(), title: "Idea".into(), url: None, body: "b".into(), by: "dor".into(), at: chrono::Utc::now(), dropped: false };
+        store.save_note("p", &note).unwrap();
+        assert_eq!(store.load_notes("p")[0].title, "Idea");
+        let date = NaiveDate::from_ymd_opt(2026, 11, 21).unwrap();
+        let run = DayRun { login: "dor".into(), date, budget: Default::default(), projects: vec!["p".into()], moves: vec![], updated_at: chrono::Utc::now() };
+        store.save_day(&run).unwrap();
+        assert_eq!(store.load_day("dor", date), Some(run));
+        assert_eq!(store.load_day("alina", date), None);
+    }
+
+    #[test]
+    fn two_people_changing_different_moves_both_land() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b) = two_clones(tmp.path());
+        a.save_move("p", &a_move("one", "done", "2026-11-21T10:00:00Z")).unwrap();
+        b.save_move("p", &a_move("two", "doing", "2026-11-21T10:01:00Z")).unwrap();
+        assert!(a.sync("a").warnings.is_empty());
+        let report = b.sync("b");
+        assert!(report.warnings.is_empty() && report.pushed, "{:?}", report.warnings);
+        a.sync("pull");
+        assert_eq!(a.load_moves("p").len(), 2);
+    }
+
+    #[test]
+    fn the_same_move_changed_twice_keeps_the_newer_edit() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b) = two_clones(tmp.path());
+        a.save_move("p", &a_move("m", "todo", "2026-11-21T09:00:00Z")).unwrap();
+        a.sync("seed");
+        b.sync("pull");
+        a.save_move("p", &a_move("m", "doing", "2026-11-21T10:00:00Z")).unwrap();
+        b.save_move("p", &a_move("m", "done", "2026-11-21T10:05:00Z")).unwrap();
+        a.sync("a starts");
+        let report = b.sync("b finishes");
+        assert!(report.warnings.is_empty() && report.pushed, "{:?}", report.warnings);
+        assert!(!b.rebasing());
+        a.sync("pull");
+        let state = |s: &Store| s.load_moves("p")[0].state;
+        assert_eq!((state(&a), state(&b)), (crate::model::MoveState::Done, crate::model::MoveState::Done));
     }
 }

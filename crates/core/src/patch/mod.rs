@@ -5,6 +5,12 @@
 //! as a convenience and translated into the facts that drive it. `op: replace` skips the merge
 //! and stores the given record as is, for the raw editor.
 
+mod moves;
+mod notes;
+
+pub use moves::merge_moves;
+pub use notes::merge_notes;
+
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -96,6 +102,8 @@ pub fn preview_envelope(existing: Option<&Project>, env: &Envelope, actor: &str,
             "links" => union(&mut after, "resources", v),
             "tags" | "resources" if env.op != Op::Replace => union(&mut after, k, v),
             "decisions" => append_decisions(&mut after, v),
+            // Moves and notes live in their own files; `write::plan_write` routes them there.
+            "moves" | "notes" => {}
             _ => {
                 if v.is_null() {
                     after.remove(k);

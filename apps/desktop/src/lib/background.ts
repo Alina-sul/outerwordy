@@ -13,8 +13,8 @@ export function startBackground(): () => void {
   void field
     .load()
     .then(applyHash)
-    .then(() => field.refreshGithub())
-    .then(selfTest);
+    // The self-test needs the projects, not GitHub: with many repos that refresh takes minutes.
+    .then(() => Promise.all([field.refreshGithub(), selfTest()]));
   void field.checkUpdate();
   void terms.watch();
 

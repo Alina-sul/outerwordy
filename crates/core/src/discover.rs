@@ -18,8 +18,11 @@ pub struct Candidate {
 }
 
 const SKIP: [&str; 6] = ["node_modules", "target", ".claude", "dist", "build", "vendor"];
+/// Directly under the home folder: places macOS asks permission for, and places code never is.
+/// Skipping them keeps a first scan from raising a row of permission dialogs.
+const HOME_SKIP: [&str; 9] = ["Library", "Applications", "Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures", "Public"];
 
-fn walk(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) {
+fn walk(dir: &Path, depth: u8, also_skip: &[&str], out: &mut Vec<PathBuf>) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     for e in rd.flatten() {
         let p = e.path();
@@ -27,13 +30,13 @@ fn walk(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) {
             continue;
         }
         let name = e.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') || SKIP.contains(&name.as_str()) {
+        if name.starts_with('.') || SKIP.contains(&name.as_str()) || also_skip.contains(&name.as_str()) {
             continue;
         }
         if p.join(".git").exists() {
             out.push(p);
         } else if depth > 0 {
-            walk(&p, depth - 1, out);
+            walk(&p, depth - 1, &[], out);
         }
     }
 }
@@ -41,8 +44,10 @@ fn walk(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) {
 /// Repos under `roots` whose path is neither a project's `localPath` nor excluded.
 pub fn scan(roots: &[PathBuf], known: &[String], excluded: &[String]) -> Vec<Candidate> {
     let mut found = Vec::new();
+    let home = dirs::home_dir();
     for root in roots {
-        walk(root, 3, &mut found);
+        let at_home = home.as_deref() == Some(root.as_path());
+        walk(root, 3, if at_home { &HOME_SKIP } else { &[] }, &mut found);
     }
     let norm = |s: &str| contract_home(&crate::repo::expand_home(s)).trim_end_matches('/').to_owned();
     let known: Vec<String> = known.iter().map(|k| norm(k)).collect();

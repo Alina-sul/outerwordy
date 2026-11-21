@@ -74,3 +74,5 @@ export const TOAST_MS = 3200;
 export const FIELD_REFRESH_MS = 60_000;
 export const GITHUB_REFRESH_MS = 10 * 60_000;
 export const UPDATE_CHECK_MS = 30 * 60_000;
+/** How many projects Claude assesses at the same time on a first run. */
+export const ASSESS_AT_ONCE = 3;

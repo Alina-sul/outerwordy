@@ -148,11 +148,28 @@ impl Project {
     }
 
     /// Lowercase slug: letters, digits and dashes only, never empty.
+    /// Whether `login` owns the project or collaborates on it. The data repo is shared, so this
+    /// is what decides whose screens a project appears on.
+    pub fn involves(&self, login: &str) -> bool {
+        std::iter::once(&self.owner).chain(&self.collaborators).any(|who| who.eq_ignore_ascii_case(login))
+    }
+
     pub fn valid_id(id: &str) -> bool {
         !id.is_empty()
             && id.len() <= 64
             && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
             && !id.starts_with('-')
             && !id.ends_with('-')
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_project_involves_its_owner_and_collaborators_only() {
+        let p: Project = serde_json::from_value(serde_json::json!({"id":"p","title":"P","domain":"web","owner":"Alina-sul","collaborators":["dorefraim-dev"]})).unwrap();
+        assert!(p.involves("alina-sul") && p.involves("dorefraim-dev") && !p.involves("someone"));
     }
 }

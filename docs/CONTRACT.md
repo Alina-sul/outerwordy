@@ -71,8 +71,8 @@ One envelope for ChatGPT, Claude and the `ow` CLI. Paste it in the app (⌘V) or
 ## Many projects in one file
 
 Pasted text, or a file chosen in the Paste sheet or given to `ow paste`, may be a JSON list of
-envelopes. Each is previewed and applied in order. `docs/FIRST-RUN.md` has the prompt that makes
-ChatGPT write such a file from everything it remembers.
+envelopes. Each is previewed and applied in order. The first-run card on Today copies the prompt
+that makes ChatGPT write such a file from everything it remembers (`docs/FIRST-RUN.md`).
 
 ## Instructions to give ChatGPT
 

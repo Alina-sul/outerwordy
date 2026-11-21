@@ -217,7 +217,9 @@ fn load_field(state: State<AppState>) -> CmdResult<Field> {
     let today = today::build(&store, &views, &login, &logins, &presence_all);
     Ok(Field {
         today,
-        projects: views,
+        // The data repo holds everyone's projects; a person's screens show the ones they own
+        // or collaborate on. Somebody else's own project is theirs to see.
+        projects: views.into_iter().filter(|v| v.project.involves(&login)).collect(),
         warnings,
         has_remote: store.has_remote(),
         config: cfg,
@@ -356,7 +358,8 @@ fn review(state: State<AppState>) -> CmdResult<Vec<ReviewItem>> {
     let scanner = SessionScanner::default();
     let now = Utc::now();
     let mut items = Vec::new();
-    for p in projects.into_iter().filter(|p| !p.archived) {
+    let login = my_login(&config(&state));
+    for p in projects.into_iter().filter(|p| !p.archived && p.involves(&login)) {
         let last_session_at = p.local_path.as_deref().and_then(|lp| scanner.last_activity(lp));
         let last_commit_at = p.local_path.as_deref().and_then(repo::inspect).and_then(|r| r.last_commit_at);
         let stage = derive_stage(&p, StageInput { last_session_at, last_commit_at, now: None });

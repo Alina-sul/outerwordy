@@ -290,7 +290,7 @@ fn stage_of(p: &Project, scanner: &SessionScanner) -> Stage {
 fn discover_cmd(store: &Store, config: &Config) -> Result<()> {
     let (projects, _) = store.load_all()?;
     let known: Vec<String> = projects.iter().filter_map(|p| p.local_path.clone()).collect();
-    for c in discover::scan(&config.scan_roots, &known, &config.excluded_paths) {
+    for c in discover::scan(&config.roots_to_scan(),&known, &config.excluded_paths) {
         println!("{:<28} {:<12} {:>4} commits  {}", c.path, c.info.suggested_domain.as_str(), c.info.commits, c.info.readme.clone().unwrap_or_default().chars().take(60).collect::<String>());
     }
     Ok(())

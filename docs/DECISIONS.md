@@ -75,6 +75,18 @@ folder the found repo with that remote (or the same name), and writes `repo` int
 project that has a folder but no repo yet (`commands/link.rs`). Envelopes still accept
 `localPath`; it sets this machine's folder.
 
+## 2026-11-21 — You see the projects you are part of
+
+The data repo is one shared clone holding everyone's projects, and the first version showed all of
+them to everyone: Dor's first screen was Alina's personal projects. `Project::involves(login)`
+(owner or collaborator) now decides: `load_field` returns only those, the day is suggested only
+from those, review and folder linking look only at those. Everyone's moves still count toward
+everyone's standing, so the other person's level is right. The files of the other person's own
+projects are still in the clone; hiding is on screen, not on disk. The default scan folder was
+Alina's `~/private-projects`, which found nothing on another Mac: the default is now the home
+folder (minus the places macOS guards, `discover::HOME_SKIP`), and configured folders that do not
+exist fall back to it (`Config::roots_to_scan`).
+
 ## 2026-11-21 — Summarize and Explain read the transcript, not the screen
 
 Long end-of-task messages get skipped, so each Claude session has two buttons that retell its

@@ -11,6 +11,12 @@
   const langs: Lang[] = ["en", "he"];
   const themes: Theme[] = ["auto", "dark", "light"];
   const terminals: Terminal[] = ["terminal", "iterm", "ghostty"];
+  /** The folders typed into one box, comma between them. */
+  const folders = (typed: string) =>
+    typed
+      .split(",")
+      .map((folder) => folder.trim())
+      .filter(Boolean);
 </script>
 
 {#if cfg}
@@ -90,8 +96,24 @@
     </div>
     <div class="set">
       <span class="pixel">{t("settings.scan")}</span>
-      <span class="mono">{cfg.scanRoots.join(", ")}</span>
+      <!-- Folders differ on every Mac; a comma separates them. One that does not exist here is
+           skipped, and with none left the home folder is scanned. -->
+      <input
+        id="scan"
+        class="wide"
+        dir="ltr"
+        value={cfg.scanRoots.join(", ")}
+        onchange={(e) => save({ scanRoots: folders((e.currentTarget as HTMLInputElement).value) })}
+      />
     </div>
+    {#if cfg.firstRunDone}
+      <div class="set">
+        <span class="pixel">{t("first.title")}</span>
+        <button class="btn ghost" onclick={() => save({ firstRunDone: false })}
+          >{t("first.again")}</button
+        >
+      </div>
+    {/if}
     {#if cfg.excludedPaths.length}
       <div class="set">
         <span class="pixel">{t("settings.excluded")}</span>
@@ -144,6 +166,9 @@
   }
   input {
     max-width: 240px;
+  }
+  input.wide {
+    max-width: none;
   }
   .species .list {
     display: flex;

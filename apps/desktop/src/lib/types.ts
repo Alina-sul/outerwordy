@@ -240,6 +240,8 @@ export interface Config {
   scanRoots: string[];
   excludedPaths: string[];
   updateRepo: string;
+  /** Set when the person closes the first-run card on Today. */
+  firstRunDone: boolean;
 }
 
 /** A newer release on GitHub than the running build. */

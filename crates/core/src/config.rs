@@ -27,6 +27,8 @@ pub struct Config {
     pub excluded_paths: Vec<String>,
     /// GitHub `owner/name` whose releases this copy updates from.
     pub update_repo: String,
+    /// Set when the person closes the first-run card on Today.
+    pub first_run_done: bool,
 }
 
 impl Default for Config {
@@ -41,9 +43,11 @@ impl Default for Config {
             theme: "auto".into(),
             text_scale: 1.0,
             contrast: 60,
-            scan_roots: vec![home.join("private-projects")],
+            // The home folder works on anyone's Mac; `discover` knows which parts of it to leave alone.
+            scan_roots: vec![home],
             excluded_paths: vec![],
             update_repo: crate::update::DEFAULT_REPO.into(),
+            first_run_done: false,
         }
     }
 }
@@ -54,6 +58,17 @@ impl Config {
             .unwrap_or_else(|| PathBuf::from("."))
             .join("outerwordy")
             .join("config.json")
+    }
+
+    /// The folders to look for repos in: the configured ones that exist on this Mac, or the home
+    /// folder when none does (a config written for another machine, or before a folder moved).
+    pub fn roots_to_scan(&self) -> Vec<PathBuf> {
+        let existing: Vec<PathBuf> = self.scan_roots.iter().filter(|root| root.is_dir()).cloned().collect();
+        if existing.is_empty() {
+            dirs::home_dir().into_iter().collect()
+        } else {
+            existing
+        }
     }
 
     /// Loads the saved config, or the defaults when none exists yet.

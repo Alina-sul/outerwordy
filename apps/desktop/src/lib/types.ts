@@ -275,6 +275,13 @@ export interface Preview {
   project: Project;
 }
 
+/** One envelope out of pasted text, with its preview. */
+export interface PastePart {
+  /** Applied unchanged when the person accepts. */
+  envelope: string;
+  preview: Preview;
+}
+
 export interface SyncReport {
   pulled: boolean;
   committed?: string;

@@ -18,11 +18,13 @@ pub struct Outcome {
     pub notes: Vec<Note>,
 }
 
-/// Starting or finishing a move is work on the project, which is what keeps it in Now.
+/// Starting or finishing a move is work on the project, which is what keeps it in Now. A move
+/// that arrives already done is history being written down, and moves no project into Now.
 fn is_work(before: &[Move], after: &[Move]) -> bool {
     after.iter().any(|m| {
         let was = before.iter().find(|b| b.id == m.id).map(|b| b.state);
-        matches!(m.state, MoveState::Doing | MoveState::Done) && was != Some(m.state)
+        let history = was.is_none() && m.state == MoveState::Done;
+        matches!(m.state, MoveState::Doing | MoveState::Done) && was != Some(m.state) && !history
     })
 }
 
@@ -104,5 +106,7 @@ mod tests {
         let started = plan_write(&store, &env(r#"{"schema":"outerwordy/v1","op":"upsert","project":{"id":"p","moves":[{"id":"a","state":"doing"}]}}"#), "dor", "app").unwrap();
         assert!(started.preview.project.worked_at.is_some());
         assert_eq!(started.moves[0].by.as_deref(), Some("dor"));
+        let history = plan_write(&store, &env(r#"{"schema":"outerwordy/v1","op":"upsert","project":{"id":"q","title":"Q","domain":"web","moves":[{"text":"Shipped long ago","state":"done"}]}}"#), "alina", "app").unwrap();
+        assert!(history.preview.project.worked_at.is_none(), "writing history down is not work today");
     }
 }

@@ -44,7 +44,7 @@ pub fn ask(state: State<AppState>, project: String, mode: AskMode, text: String)
     // A project without code still has a folder: its own in the data repo, where its notes live.
     let dir = p.local_path.as_deref().map(repo::expand_home).filter(|d| d.is_dir()).unwrap_or_else(|| store.root().join("projects").join(&project));
     let prompt = ask::build_prompt(&p, &store.load_moves(&project), &store.load_notes(&project), mode, &text, &cfg.lang);
-    let answer = ask::run(&dir, &prompt).map_err(err)?;
+    let answer = ask::run(&dir, &prompt, mode).map_err(err)?;
     let (preview, preview_error) = match answer.envelope.as_deref().map(|e| Envelope::parse(e).and_then(|env| write::plan_write(&store, &env, &my_login(&cfg), "claude"))) {
         Some(Ok(outcome)) => (Some(outcome.preview), None),
         Some(Err(e)) => (None, Some(e.to_string())),

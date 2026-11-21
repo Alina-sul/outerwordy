@@ -57,6 +57,16 @@ impl Envelope {
     }
 }
 
+/// Splits pasted text into envelopes: one block, or a JSON list of them (a file written to bring
+/// many projects in at once). Each comes back as its own text, ready for `Envelope::parse`.
+pub fn split_envelopes(text: &str) -> Result<Vec<String>> {
+    match serde_json::from_str(strip_fence(text)).map_err(|e| Error::Invalid(e.to_string()))? {
+        Value::Array(items) if items.is_empty() => Err(Error::Invalid("the list holds no envelopes".into())),
+        Value::Array(items) => Ok(items.iter().map(Value::to_string).collect()),
+        one => Ok(vec![one.to_string()]),
+    }
+}
+
 /// Accepts the block as ChatGPT prints it, with or without a ```json fence.
 fn strip_fence(text: &str) -> &str {
     let t = text.trim();
@@ -225,6 +235,15 @@ mod tests {
 
     fn env(json: &str) -> Envelope {
         Envelope::parse(json).unwrap()
+    }
+
+    #[test]
+    fn pasted_text_is_one_envelope_or_a_list_of_them() {
+        let one = r#"{"schema":"outerwordy/v1","op":"upsert","project":{"id":"a"}}"#;
+        assert_eq!(split_envelopes(one).unwrap().len(), 1);
+        let parts = split_envelopes(&format!("```json\n[{one},{}]\n```", one.replace("\"a\"", "\"b\""))).unwrap();
+        assert_eq!(parts.iter().map(|p| env(p).id().unwrap()).collect::<Vec<_>>(), ["a", "b"]);
+        assert!(split_envelopes("[]").is_err() && split_envelopes("not json").is_err());
     }
 
     #[test]

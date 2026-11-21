@@ -4,12 +4,11 @@
 //! leaves no session behind and never touches the working session itself.
 
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::ask::{language, parse_output};
+use crate::ask::{language, run_claude};
 use crate::session_state::transcript_tail;
 use crate::{Error, Result};
 
@@ -104,17 +103,10 @@ pub fn build_prompt(kind: DigestKind, exchange: &Exchange, lang: &str) -> String
 /// Retells a session's latest message. Blocking: call it off the main thread.
 pub fn run(transcript: &Path, kind: DigestKind, lang: &str) -> Result<String> {
     let exchange = transcript_tail(transcript).as_deref().and_then(last_exchange).ok_or_else(|| Error::Other("this session has not said anything yet".into()))?;
-    let out = Command::new("claude")
-        .args(["-p", &build_prompt(kind, &exchange, lang), "--output-format", "json", "--model", MODEL, "--tools", "", "--no-session-persistence"])
-        // Outside any project, so no project instructions ride along and nothing is listed there.
-        .current_dir(std::env::temp_dir())
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| Error::Other(format!("couldn't run claude: {e}")))?;
-    if !out.status.success() && out.stdout.is_empty() {
-        return Err(Error::Other(format!("claude: {}", String::from_utf8_lossy(&out.stderr).trim())));
-    }
-    Ok(parse_output(&String::from_utf8_lossy(&out.stdout))?.text)
+    let prompt = build_prompt(kind, &exchange, lang);
+    // Outside any project, so no project instructions ride along and nothing is listed there.
+    let answer = run_claude(&std::env::temp_dir(), &["-p", &prompt, "--output-format", "json", "--model", MODEL, "--tools", "", "--no-session-persistence"])?;
+    Ok(answer.text)
 }
 
 #[cfg(test)]

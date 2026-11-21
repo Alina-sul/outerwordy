@@ -10,6 +10,7 @@ import type {
   DayRun,
   Field,
   Move,
+  PastePart,
   MovePatch,
   MoveRef,
   NotePatch,
@@ -290,8 +291,18 @@ function merge(id: string, patch: Patch, replace = false): Project {
   return next;
 }
 
-export const previewText = async (text: string): Promise<Preview> => {
-  const env = JSON.parse(text) as { project: { id: string } & Patch };
+type MockEnvelope = { project: { id: string } & Patch };
+
+/** One envelope or a list of them, each with what applying it would do. */
+export const previewAll = async (text: string): Promise<PastePart[]> => {
+  const parsed = JSON.parse(text) as MockEnvelope | MockEnvelope[];
+  return (Array.isArray(parsed) ? parsed : [parsed]).map((env) => ({
+    envelope: JSON.stringify(env),
+    preview: previewOne(env),
+  }));
+};
+
+const previewOne = (env: MockEnvelope): Preview => {
   const { id, ...patch } = env.project;
   const before = data.projects.find((p) => p.id === id);
   const bag = before as unknown as Record<string, unknown> | undefined;

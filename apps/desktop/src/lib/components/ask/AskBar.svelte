@@ -21,11 +21,14 @@
   const other = $derived<AskMode>(lead === "moves" ? "ask" : "moves");
   const label = (mode: AskMode) => t(mode === "moves" ? "ask.moves" : "ask.ask");
 
-  /** One line in, one run, one card back. Nothing is written until the card's Apply. */
+  /**
+   * One line in, one run, one card back. Nothing is written until the card's Apply. An
+   * assessment needs no line; anything typed goes along as what to look at.
+   */
   async function send(mode: AskMode) {
     const text = said.trim();
-    if (!text || busy) return;
-    asked = { mode, text };
+    if ((!text && mode !== "assess") || busy) return;
+    asked = { mode, text: text || t("ask.assess") };
     reply = null;
     busy = true;
     said = "";
@@ -50,7 +53,9 @@
   <div class="pixel lab flat">{t("ask.title")}</div>
   {#if busy && asked}
     <div class="card row">
-      <i class="dot spin" style="--c:var(--violet)"></i><b>{t("ask.busy")}</b>
+      <i class="dot spin" style="--c:var(--violet)"></i><b
+        >{t(asked.mode === "assess" ? "ask.assessing" : "ask.busy")}</b
+      >
       <span class="mono" dir="auto">{asked.text}</span>
     </div>
   {:else if reply && asked}
@@ -83,7 +88,18 @@
       onclick={() => send(other)}>{label(other)}</button
     >
   </form>
-  <div class="mono">{t("ask.hint")}</div>
+  <div class="row">
+    <span class="mono grow">{t("ask.hint")}</span>
+    <!-- Apart from the two that need a line typed: this one reads the project by itself, for the
+         moment of opening a project cold and not knowing where it stands. -->
+    <button
+      class="btn t sm"
+      style="--c:var(--amber)"
+      type="button"
+      disabled={busy}
+      onclick={() => send("assess")}>{t("ask.assess")}</button
+    >
+  </div>
 </div>
 
 <style>

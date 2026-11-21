@@ -10,6 +10,7 @@ use ow_core::presence::{self, Presence};
 use ow_core::repo::{self, RepoInfo};
 use ow_core::sessions::running_claudes;
 use ow_core::update::{self, Update};
+use ow_core::patch::split_envelopes;
 use ow_core::write;
 use ow_core::{derive_stage, sigil, Cell, Config, Envelope, Move, MoveState, Note, Plan, Preview, Project, Session, SessionScanner, Stage, StageInput, Store, SyncReport, NOW_WINDOW_DAYS};
 use serde::Serialize;
@@ -254,11 +255,29 @@ fn refresh_github(state: State<AppState>) -> CmdResult<HashMap<String, Plan>> {
     Ok(out)
 }
 
+/// One envelope out of pasted text, with what applying it would do.
+#[derive(Serialize)]
+pub struct PastePart {
+    /// Hand this to `apply` unchanged.
+    pub envelope: String,
+    pub preview: Preview,
+}
+
+/// Previews pasted text that may hold several envelopes (a file listing many projects). Each
+/// part is previewed against what is stored now; the window applies them one by one.
 #[tauri::command]
-fn preview(state: State<AppState>, text: String) -> CmdResult<Preview> {
+fn preview_all(state: State<AppState>, text: String) -> CmdResult<Vec<PastePart>> {
     let cfg = config(&state);
-    let env = Envelope::parse(&text).map_err(err)?;
-    Ok(write::plan_write(&store(&state), &env, &my_login(&cfg), "app").map_err(err)?.preview)
+    let store = store(&state);
+    let login = my_login(&cfg);
+    split_envelopes(&text)
+        .map_err(err)?
+        .into_iter()
+        .map(|envelope| {
+            let preview = write::plan_write(&store, &Envelope::parse(&envelope).map_err(err)?, &login, "app").map_err(err)?.preview;
+            Ok(PastePart { envelope, preview })
+        })
+        .collect()
 }
 
 /// Applies an envelope and syncs. The window builds envelopes for its own edits too (pin,
@@ -388,5 +407,5 @@ fn update_apply(app: tauri::AppHandle, state: State<AppState>, update: Update) -
 }
 
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![load_field, refresh_github, preview, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review, app_version, update_check, update_apply, today::plan_day, today::set_run, today::clear_day, terminal::term_list, terminal::term_start, terminal::term_attach, terminal::term_write, terminal::term_resize, terminal::term_detach, terminal::term_end, terminal::notify, ask::ask, ask::digest, selftest::selftest_wanted, selftest::selftest_report]
+    tauri::generate_handler![load_field, refresh_github, preview_all, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review, app_version, update_check, update_apply, today::plan_day, today::set_run, today::clear_day, terminal::term_list, terminal::term_start, terminal::term_attach, terminal::term_write, terminal::term_resize, terminal::term_detach, terminal::term_end, terminal::notify, ask::ask, ask::digest, selftest::selftest_wanted, selftest::selftest_report]
 }

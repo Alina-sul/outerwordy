@@ -47,7 +47,8 @@ export interface Term {
   state: SessionState | null;
 }
 
-export type AskMode = "moves" | "ask";
+/** `assess` needs no words: Claude reads the folder and proposes where the project stands. */
+export type AskMode = "moves" | "ask" | "assess";
 /** How a session's latest message is retold: the short version, or the plain-words one. */
 export type DigestKind = "summarize" | "explain";
 

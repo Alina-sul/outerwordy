@@ -5,6 +5,7 @@
   import { day } from "$lib/stores/day.svelte";
   import { field } from "$lib/stores/field.svelte";
   import { nav, SHEET_TABS, type SheetTab } from "$lib/stores/nav.svelte";
+  import { terms } from "$lib/stores/terms.svelte";
   import { t, type Key } from "$lib/i18n/index.svelte";
   import AskBar from "../ask/AskBar.svelte";
   import MoveButtons from "../shared/MoveButtons.svelte";
@@ -30,6 +31,15 @@
     moves: { color: "violet", label: "tab.moves" },
     notebook: { color: "pink", label: "notebook.n" },
   };
+  /**
+   * Any project, any time, whatever today's run says: lands on its Session tab with a Claude
+   * session ready, the one already open there or a new one.
+   */
+  async function workNow() {
+    nav.openProject(p.id, "session");
+    if (terms.shown(p.id)) return;
+    if (!(await terms.open(p.id, "claude")) && terms.error) field.say(terms.error);
+  }
   const count = (which: SheetTab) =>
     which === "moves" ? openMoves(view, field.login).length : view.notes.length;
 </script>
@@ -87,6 +97,9 @@
     <button class="btn t sm" style="--c:var(--violet)" onclick={() => nav.openProject(p.id)}
       >{t("open.project")}</button
     >
+    {#if !nav.viewer}
+      <button class="btn vio sm" onclick={workNow}>{t("work.now")}</button>
+    {/if}
     {#if pickable}
       <button
         class="btn t sm"

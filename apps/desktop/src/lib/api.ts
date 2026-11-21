@@ -11,7 +11,7 @@ import type {
   Op,
   Patch,
   Plan,
-  Preview,
+  PastePart,
   Project,
   ReviewItem,
   SyncReport,
@@ -24,8 +24,9 @@ export const SCHEMA = "outerwordy/v1";
 const native = "__TAURI_INTERNALS__" in window;
 
 export const loadField = () => (native ? invoke<Field>("load_field") : mock.loadField());
-export const previewText = (text: string) =>
-  native ? invoke<Preview>("preview", { text }) : mock.previewText(text);
+/** Pasted text as envelopes (one, or a list from a file), each with what applying it would do. */
+export const previewAll = (text: string) =>
+  native ? invoke<PastePart[]>("preview_all", { text }) : mock.previewAll(text);
 export const applyText = (text: string, via = "app") =>
   native ? invoke<ApplyResult>("apply", { text, via }) : mock.applyText(text);
 export const syncNow = () => (native ? invoke<SyncReport>("sync") : mock.syncNow());

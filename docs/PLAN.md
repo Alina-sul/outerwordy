@@ -149,6 +149,7 @@ matters; milestones 1 and 2 can overlap once milestone 0 is done.
 - [x] 3.3 Context number and Compact button per session; the buttons under the terminal that type a command, listed in config
 - [x] 3.4 Claude's own to-do list beside the moves
 - [x] 3.4b A move in hand says "Claude is done, take a look" when the session it was handed to ends its turn. It does not tick itself: only the person knows whether the result is good
+- [x] 3.6 First run (`docs/FIRST-RUN.md`): a file of many envelopes imports in one go (Paste sheet file picker, `ow paste`), Assess makes Claude read a project's folder and propose its real status, Work on it now opens any project's session outside the day's run
 - [x] 3.5 Summarize and Explain under every Claude session: its latest message retold in a few lines in the app's language, with the one thing asked of the person set apart (`crates/core/src/digest.rs`, `ow digest`)
 
 ### 4 · Together

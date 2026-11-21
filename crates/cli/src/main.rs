@@ -8,6 +8,7 @@ use chrono::Utc;
 use ow_core::{derive_stage, sigil, Config, Envelope, Project, SessionScanner, Stage, StageInput, Store};
 use ow_core::ask::{self, AskMode};
 use ow_core::digest::{self, DigestKind};
+use ow_core::patch::split_envelopes;
 use ow_core::{discover, github, repo, session_state, update, write};
 
 const HELP: &str = "ow — outerwordy from the terminal
@@ -21,6 +22,7 @@ const HELP: &str = "ow — outerwordy from the terminal
   ow move start|done|back|todo|drop <id> <moveId>      change a move's state
   ow note <id> idea|link|doc <title> [--url URL]       save something in the project's notebook
   ow ask <id> <text> [--moves]                         ask Claude about a project; --moves asks for a change to its moves
+  ow ask <id> --assess                                 Claude reads the project's folder and proposes its real status and moves
   ow digest <transcript> [--explain]                   a Claude conversation's latest message, summarized (or explained) short
   ow update [--apply]                                  look for a newer release of the app; --apply installs it
   ow touch <id> [--next TEXT]                          mark work happening now
@@ -56,7 +58,7 @@ impl Args {
         let mut it = raw.into_iter().peekable();
         while let Some(a) = it.next() {
             if let Some(name) = a.strip_prefix("--") {
-                let takes_value = !matches!(name, "json" | "dry-run" | "off" | "help" | "own" | "moves" | "apply" | "explain");
+                let takes_value = !matches!(name, "json" | "dry-run" | "off" | "help" | "own" | "moves" | "apply" | "explain" | "assess");
                 let value = if takes_value { it.next() } else { None };
                 flags.push((name.to_owned(), value));
             } else {
@@ -221,10 +223,14 @@ fn update_cmd(args: &Args, config: &Config) -> Result<()> {
 fn ask_cmd(args: &Args, store: &Store, config: &Config) -> Result<()> {
     let id = args.pos(1)?;
     let p = store.load(id)?.ok_or_else(|| anyhow!("no project `{id}`"))?;
-    let mode = if args.has("moves") { AskMode::Moves } else { AskMode::Ask };
+    let mode = match (args.has("assess"), args.has("moves")) {
+        (true, _) => AskMode::Assess,
+        (false, true) => AskMode::Moves,
+        (false, false) => AskMode::Ask,
+    };
     let said = args.positional[2..].join(" ");
     let dir = p.local_path.as_deref().map(repo::expand_home).filter(|d| d.is_dir()).unwrap_or_else(|| store.root().join("projects").join(id));
-    let answer = ask::run(&dir, &ask::build_prompt(&p, &store.load_moves(id), &store.load_notes(id), mode, &said, &config.lang))?;
+    let answer = ask::run(&dir, &ask::build_prompt(&p, &store.load_moves(id), &store.load_notes(id), mode, &said, &config.lang), mode)?;
     println!("{}", answer.text);
     if let Some(envelope) = &answer.envelope {
         println!("\nproposed change (apply it with `ow paste`):\n{envelope}");
@@ -395,18 +401,24 @@ fn paste(args: &Args, store: &Store, config: &Config) -> Result<()> {
 
 /// The one write path, from the terminal: print what changes, write it, sync.
 fn apply_text(text: &str, store: &Store, config: &Config, dry_run: bool) -> Result<()> {
-    let env = Envelope::parse(text)?;
-    let outcome = write::plan_write(store, &env, &config.user, "cli")?;
-    let preview = &outcome.preview;
-    println!("{} {}", if preview.creates { "create" } else { "update" }, preview.id);
-    for c in &preview.changes {
-        println!("  {:<12} {} → {}", c.field, c.before.clone().unwrap_or_else(|| "—".into()), c.after.clone().unwrap_or_else(|| "—".into()));
+    // A file can hold a list of envelopes: many projects brought in at once.
+    let mut written = Vec::new();
+    for part in split_envelopes(text)? {
+        let outcome = write::plan_write(store, &Envelope::parse(&part)?, &config.user, "cli")?;
+        let preview = &outcome.preview;
+        println!("{} {}", if preview.creates { "create" } else { "update" }, preview.id);
+        for c in &preview.changes {
+            println!("  {:<12} {} → {}", c.field, c.before.clone().unwrap_or_else(|| "—".into()), c.after.clone().unwrap_or_else(|| "—".into()));
+        }
+        if !dry_run {
+            write::commit(store, &outcome)?;
+            written.push(write::describe(&outcome));
+        }
     }
-    if dry_run {
-        return Ok(());
+    if let Some(first) = written.first() {
+        let message = if written.len() == 1 { first.clone() } else { format!("outerwordy: {} changes", written.len()) };
+        report(store.sync(&message));
     }
-    write::commit(store, &outcome)?;
-    report(store.sync(&write::describe(&outcome)));
     Ok(())
 }
 

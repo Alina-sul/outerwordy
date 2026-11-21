@@ -89,6 +89,11 @@ pub fn merge_moves(existing: &[Move], patches: &Value, actor: &str, now: DateTim
                 m.transition(state, actor, now);
             }
         }
+        // A move that arrives already done is history being written down (an assessment, a first
+        // import), not work done today: it shows as finished and earns nobody XP or a streak day.
+        if known.is_none() && m.state == MoveState::Done {
+            m.done_by = None;
+        }
         // An explicit `by` wins over what the transition inferred; `null` clears it.
         match obj.get("by") {
             Some(Value::String(by)) => m.by = Some(by.clone()),
@@ -137,6 +142,14 @@ mod tests {
         assert_eq!((changed.len(), changed[0].done_by.as_deref()), (1, Some("dor")));
         assert_eq!(changes[0].before.as_deref(), Some("First · todo"));
         assert_eq!(changes[0].after.as_deref(), Some("First · done"));
+    }
+
+    #[test]
+    fn a_move_that_arrives_done_is_history_and_credits_nobody() {
+        let (changed, changes) = merge_moves(&seed(), &json!([{"text":"Shipped the first build","state":"done"}]), "alina", Utc::now()).unwrap();
+        assert_eq!((changed[0].state, changed[0].done_by.as_deref()), (MoveState::Done, None));
+        assert!(changed[0].done_at.is_some());
+        assert_eq!(changes[0].after.as_deref(), Some("Shipped the first build · done"));
     }
 
     #[test]

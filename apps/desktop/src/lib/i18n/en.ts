@@ -379,6 +379,12 @@ export const en = {
   "ask.saved": "Saved to the notebook",
   "ask.noPreview": "The proposal could not be read: {e}",
   "ask.empty": "Claude proposed no change.",
+  "ask.assess": "Assess where it stands",
+  "ask.assessing": "Claude is reading the project…",
+  "ask.assessed": "Where it stands, by Claude",
+  "work.now": "Work on it now →",
+  "paste.file": "Choose a file…",
+  "paste.many": "{n} projects in this file",
   "session.moves": "Moves {a}/{b}",
   // project popup
   "sheet.overview": "Overview",

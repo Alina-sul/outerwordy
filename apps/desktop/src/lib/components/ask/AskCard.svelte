@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ProjectView } from "$lib/types";
-  import { t } from "$lib/i18n/index.svelte";
+  import { t, type Key } from "$lib/i18n/index.svelte";
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
   import { terms } from "$lib/stores/terms.svelte";
@@ -16,10 +16,24 @@
   }
   let { view, question, mode, reply, onclose }: Props = $props();
   const id = $derived(view.project.id);
-  // The record's own bookkeeping fields are noise in a proposal about moves.
+  // The record's own bookkeeping fields are noise in a proposal about moves. An assessment is
+  // about the record too (description, next step), so there everything it would change shows.
   const changes = $derived(
-    (reply.preview?.changes ?? []).filter((c) => c.field === "move" || c.field === "note"),
+    (reply.preview?.changes ?? []).filter(
+      (c) => mode === "assess" || c.field === "move" || c.field === "note",
+    ),
   );
+  const TITLE: Record<AskMode, Key> = {
+    moves: "ask.suggests",
+    ask: "ask.answers",
+    assess: "ask.assessed",
+  };
+  /** The label of one proposed change: a new move, a changed move, a note, or a record field. */
+  function kindOf(change: { field: string; before?: string | null }): string {
+    if (change.field === "note") return t("ask.change.note");
+    if (change.field === "move") return t(change.before ? "ask.change.move" : "ask.change.new");
+    return change.field;
+  }
 
   /** Writes Claude's proposal through the same path as a paste. */
   async function apply() {
@@ -48,18 +62,12 @@
 </script>
 
 <div class="card stack tight">
-  <div class="pixel lab flat">{t(mode === "moves" ? "ask.suggests" : "ask.answers")}</div>
+  <div class="pixel lab flat">{t(TITLE[mode])}</div>
   <div class="mono" dir="auto">{question}</div>
   {#each changes as change, i (i)}
     <div class="note">
       <span class="pill" style="--c:var(--{change.before ? 'cyan' : 'green'})"
-        >{t(
-          change.field === "note"
-            ? "ask.change.note"
-            : change.before
-              ? "ask.change.move"
-              : "ask.change.new",
-        )}</span
+        >{kindOf(change)}</span
       >
       <span class="tt" dir="auto">{change.after ?? ""}</span>
     </div>
@@ -67,7 +75,7 @@
   {#if reply.text}<p dir="auto">{reply.text}</p>{/if}
   {#if reply.previewError}
     <p class="mono" dir="auto">{t("ask.noPreview", { e: reply.previewError })}</p>
-  {:else if mode === "moves" && !changes.length}
+  {:else if mode !== "ask" && !changes.length}
     <p class="mono">{t("ask.empty")}</p>
   {/if}
   <div class="row">

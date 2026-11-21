@@ -19,6 +19,8 @@ pub enum AskMode {
     Moves,
     /// Answer a question about the project.
     Ask,
+    /// Read the project's folder and say where it really stands: what is done, what is left.
+    Assess,
 }
 
 /// What a run produced.
@@ -33,8 +35,9 @@ pub struct Answer {
     pub session_id: Option<String>,
 }
 
-/// Tools the run may use: it can read the project to answer well and can change nothing.
-const READ_ONLY_TOOLS: &str = "Read,Grep,Glob";
+/// Tools the run may use: it can read the project and its history to answer well, and can
+/// change nothing.
+const READ_ONLY_TOOLS: &str = "Read,Grep,Glob,Bash(git log:*)";
 const NOTES_SHOWN: usize = 20;
 
 /// The name of a config language, as a prompt should say it.
@@ -87,8 +90,21 @@ pub fn build_prompt(project: &Project, moves: &[Move], notes: &[Note], mode: Ask
              If part of what was said is an idea for later rather than work for now, also add it to `notes` as {{\"kind\":\"idea\",\"title\":…}}.",
             id = project.id
         ),
+        AskMode::Assess => format!(
+            "Work out where this project really stands, from this folder and not from memory: read the README, CLAUDE.md, any plan or to-do file (docs/PLAN.md and the like) and run `git log --oneline -40`. \
+             Reply with exactly one ```json block holding an `{SCHEMA}` envelope, then at most three sentences in {lang}: where it stands and what you would do next.\n\
+             Envelope shape: {{\"schema\":\"{SCHEMA}\",\"op\":\"upsert\",\"project\":{{\"id\":\"{id}\",\"description\":…,\"oneLiner\":…,\"next\":…,\"moves\":[…],\"notes\":[…]}}}}\n\
+             `description`: two to four sentences, what it is, why, how far it has come. `oneLiner`: at most 90 characters. `next`: one action, at most 90 characters. Add `waitingOn` only when it is truly blocked on something outside the code.\n\
+             `moves`: first the milestones already reached, each a new move with \"state\":\"done\" (at most six, the ones that show real progress, oldest first); then what is left, each a new move without `state` (at most five, in the order to do them, a short concrete action). \
+             Every new move needs `text`, `size` (S about 20 minutes, M about an hour, L two hours or more) and `kind` (`claude` when a Claude session does it, `own` when the person does it by hand). \
+             When a move listed above is already finished, send {{\"id\":…,\"state\":\"done\"}} for it; never add a move that repeats a listed one.\n\
+             `notes`: at most five ideas for later that the files mention, as {{\"kind\":\"idea\",\"title\":…}}.\n\
+             Write the texts in {lang}; keep names, ids and code words as they are. State only what the files show. If the folder tells you nothing, say so and send an envelope with only the id.",
+            id = project.id
+        ),
     };
-    format!("{}\nThe person says:\n{}\n\n{task}", context(project, moves, notes), said.trim())
+    let said = Some(said.trim()).filter(|s| !s.is_empty()).map(|s| format!("The person says:\n{s}\n\n")).unwrap_or_default();
+    format!("{}\n{said}{task}", context(project, moves, notes))
 }
 
 /// Pulls the envelope out of an answer and returns it with the remaining words.
@@ -117,9 +133,24 @@ pub fn parse_output(stdout: &str) -> Result<Answer> {
 }
 
 /// Runs Claude once in `cwd` and waits for the answer. Blocking: call it off the main thread.
-pub fn run(cwd: &Path, prompt: &str) -> Result<Answer> {
+/// An assessment leaves no session behind: a session in the folder counts as work on the project
+/// and would move it into Now, and reading a project is not working on it.
+pub fn run(cwd: &Path, prompt: &str, mode: AskMode) -> Result<Answer> {
+    let mut args = vec!["-p", prompt, "--output-format", "json", "--allowedTools", READ_ONLY_TOOLS];
+    if mode == AskMode::Assess {
+        args.push("--no-session-persistence");
+    }
+    let mut answer = run_claude(cwd, &args)?;
+    if mode == AskMode::Assess {
+        answer.session_id = None;
+    }
+    Ok(answer)
+}
+
+/// One headless `claude` call with these arguments, read back as an answer.
+pub(crate) fn run_claude(cwd: &Path, args: &[&str]) -> Result<Answer> {
     let out = Command::new("claude")
-        .args(["-p", prompt, "--output-format", "json", "--allowedTools", READ_ONLY_TOOLS])
+        .args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())
         .output()
@@ -152,6 +183,8 @@ mod tests {
         assert!(p.contains("in Hebrew") && p.contains("\"id\":\"dorcula\"") && p.contains("Never set `state`"));
         let ask = build_prompt(&project(), &[], &[], AskMode::Ask, "why?", "en");
         assert!(ask.contains("- (none yet)") && ask.contains("Do not change anything") && !ask.contains("envelope"));
+        let assess = build_prompt(&project(), &[], &[], AskMode::Assess, " ", "he");
+        assert!(assess.contains("git log") && assess.contains("\"state\":\"done\"") && !assess.contains("The person says"), "nothing said, nothing quoted");
     }
 
     #[test]

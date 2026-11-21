@@ -1,18 +1,20 @@
 <script lang="ts">
   import { focus } from "$lib/focus";
-  import { previewText } from "$lib/api";
+  import { previewAll } from "$lib/api";
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
   import { t } from "$lib/i18n/index.svelte";
-  import type { Preview } from "$lib/types";
+  import type { PastePart } from "$lib/types";
 
   interface Props {
     onclose: () => void;
   }
   let { onclose }: Props = $props();
   let text = $state("");
-  let preview = $state<Preview | null>(null);
+  /** What the text holds: one envelope, or a list of them from a file. */
+  let parts = $state<PastePart[]>([]);
   let problem = $state<string | null>(null);
+  let busy = $state(false);
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   function schedule() {
@@ -21,25 +23,44 @@
   }
   async function refresh() {
     const body = text.trim();
+    problem = null;
     if (!body) {
-      preview = null;
-      problem = null;
+      parts = [];
       return;
     }
     try {
-      preview = await previewText(body);
-      problem = null;
+      parts = await previewAll(body);
     } catch (e) {
-      preview = null;
+      parts = [];
       problem = String(e);
     }
   }
+
+  /** Reads a chosen file into the box, so a file and a paste go down the same road. */
+  async function load(event: Event) {
+    const file = (event.currentTarget as HTMLInputElement).files?.[0];
+    if (!file) return;
+    text = await file.text();
+    await refresh();
+  }
+
+  /** Applies every part in order and stops at the first that fails, which stays reported. */
   async function apply() {
-    if (!preview) return;
-    if (await field.applyText(text)) {
-      nav.openProject(preview.id);
-      onclose();
+    if (!parts.length || busy) return;
+    busy = true;
+    const todo = [...parts];
+    for (const part of todo) {
+      if (!(await field.applyText(part.envelope))) {
+        busy = false;
+        return;
+      }
     }
+    busy = false;
+    // One project opens on its page; a batch lands on the field, where all of them are.
+    const [only, ...rest] = todo;
+    if (only && !rest.length) nav.openProject(only.preview.id);
+    else nav.go("field");
+    onclose();
   }
 </script>
 
@@ -53,29 +74,38 @@
     oninput={schedule}
     use:focus
   ></textarea>
+  <label class="btn t sm file" style="--c:var(--cyan)">
+    {t("paste.file")}
+    <input type="file" accept=".json,.txt,.md,application/json,text/plain" onchange={load} />
+  </label>
   {#if problem}
     <p class="mono problem">{problem}</p>
-  {:else if preview}
-    <div class="diff">
-      <b
-        >{preview.creates
-          ? t("paste.willCreate", { id: preview.id })
-          : t("paste.willUpdate", { id: preview.id })}</b
-      >
-      {#if preview.changes.length === 0}<span class="mono">{t("paste.noChanges")}</span>{/if}
-      {#each preview.changes as c (c.field)}
-        <div class="ln">
-          <span class="mono">{c.field}</span>
-          <span dir="auto"
-            >{#if c.before}<del>{c.before}</del> →
-            {/if}<ins>{c.after ?? "—"}</ins></span
-          >
-        </div>
-      {/each}
-    </div>
   {/if}
+  {#if parts.length > 1}<b>{t("paste.many", { n: parts.length })}</b>{/if}
+  <div class="parts">
+    {#each parts as { preview }, i (i)}
+      <div class="diff">
+        <b
+          >{preview.creates
+            ? t("paste.willCreate", { id: preview.id })
+            : t("paste.willUpdate", { id: preview.id })}</b
+        >
+        {#if preview.changes.length === 0}<span class="mono">{t("paste.noChanges")}</span>{/if}
+        {#each preview.changes as c, n (n)}
+          <div class="ln">
+            <span class="mono">{c.field}</span>
+            <span dir="auto"
+              >{#if c.before}<del>{c.before}</del> →
+              {/if}<ins>{c.after ?? "—"}</ins></span
+            >
+          </div>
+        {/each}
+      </div>
+    {/each}
+  </div>
   <div class="acts">
-    <button class="btn" disabled={!preview} onclick={apply}>{t("paste.apply")} <kbd>⌘↩</kbd></button
+    <button class="btn" disabled={!parts.length || busy} onclick={apply}
+      >{t("paste.apply")} <kbd>⌘↩</kbd></button
     >
     <button class="btn ghost" onclick={onclose}>{t("paste.discard")} <kbd>esc</kbd></button>
   </div>
@@ -93,9 +123,23 @@
   textarea {
     width: 100%;
   }
+  .file {
+    justify-self: start;
+    cursor: pointer;
+  }
+  .file input {
+    display: none;
+  }
   .problem {
     color: var(--amber);
     margin: 0;
+  }
+  /* A file can hold twenty projects; the list scrolls so Apply stays in reach. */
+  .parts {
+    display: grid;
+    gap: 14px;
+    max-block-size: 38vh;
+    overflow-y: auto;
   }
   .diff {
     display: grid;

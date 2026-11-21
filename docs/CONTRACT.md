@@ -64,6 +64,14 @@ One envelope for ChatGPT, Claude and the `ow` CLI. Paste it in the app (⌘V) or
 - A note has `kind` (`idea`, `link`, `doc`), `title`, and optionally `url` and `body`.
 - Starting or finishing a move sets the project's `workedAt`, which is what keeps it in Now.
 - From the terminal: `ow moves <id>`, `ow move add|start|done|back|todo|drop`, `ow note`.
+- A new move sent with `state: "done"` is history being written down (a first import, an
+  assessment): it shows as finished, earns nobody XP and does not count as work on the project.
+
+## Many projects in one file
+
+Pasted text, or a file chosen in the Paste sheet or given to `ow paste`, may be a JSON list of
+envelopes. Each is previewed and applied in order. `docs/FIRST-RUN.md` has the prompt that makes
+ChatGPT write such a file from everything it remembers.
 
 ## Instructions to give ChatGPT
 

@@ -3,6 +3,7 @@ import { NEW_MOVE_KIND, NEW_MOVE_SIZE, TOAST_MS } from "$lib/constants";
 import { isolate } from "$lib/format";
 import { i18n } from "$lib/i18n/index.svelte";
 import { nav } from "$lib/stores/nav.svelte";
+import { terms } from "$lib/stores/terms.svelte";
 import type {
   Candidate,
   Config,
@@ -242,14 +243,13 @@ class FieldStore {
 
   /**
    * The one way a move of kind claude or answer starts: marks it doing, opens the project on its
-   * Session tab and hands over to a terminal. The embedded terminal will replace this body.
+   * Session tab and hands the move to a Claude session there.
    */
   async startMove(projectId: string, move: Move): Promise<void> {
     if (!(await this.setMoveState(projectId, move, "doing"))) return;
     nav.openProject(projectId, "session");
-    // Said only when the terminal really opened; a failure has already put its own message up.
-    if (await this.continueInTerminal(projectId, this.find(projectId)?.sessions[0]?.id))
-      this.say(i18n.t("move.handed"));
+    const session = await terms.begin(projectId, move);
+    this.say(session ? i18n.t("move.handed") : (terms.error ?? i18n.t("error")));
   }
 
   /** Starts or resumes a move a person does away from the terminal: it is only marked doing. */

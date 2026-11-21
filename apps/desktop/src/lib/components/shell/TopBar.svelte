@@ -3,6 +3,8 @@
   import { isolate } from "$lib/format";
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
+  import { terms } from "$lib/stores/terms.svelte";
+  import type { Term } from "$lib/terminal/types";
   import { t } from "$lib/i18n/index.svelte";
   import Avatar from "../shared/Avatar.svelte";
   import Cells from "../shared/Cells.svelte";
@@ -10,6 +12,12 @@
   const me = $derived(field.today?.me);
   const others = $derived(field.today?.others ?? []);
   const filtered = (login: string) => field.who !== "all" && field.who !== login;
+  const waiting = $derived(terms.needing[0]);
+
+  function answer(term: Term) {
+    terms.select(term.project, term.id);
+    nav.openProject(term.project, "session");
+  }
 </script>
 
 <header class="top" data-tauri-drag-region>
@@ -33,6 +41,12 @@
     </span>
   {/if}
   <span class="grow"></span>
+  {#if waiting}
+    <!-- Reachable from anywhere: the session that has waited longest for an answer. -->
+    <button class="pill" style="--c:var(--amber)" onclick={() => answer(waiting)}
+      >{t("top.needs", { n: terms.needing.length })}</button
+    >
+  {/if}
   {#if me}
     <span class="pill" style="--c:var(--coral)">{t("top.streak", { n: me.standing.streak })}</span>
     <span class="lvl">

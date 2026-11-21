@@ -5,6 +5,7 @@ import type { Key } from "./en";
 export const SCREEN_LABEL: Record<Screen, Key> = {
   today: "nav.today",
   field: "nav.field",
+  sessions: "nav.sessions",
   hatchery: "nav.hatchery",
   review: "review",
   discover: "discover",

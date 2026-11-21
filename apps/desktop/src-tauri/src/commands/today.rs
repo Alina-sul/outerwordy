@@ -1,7 +1,11 @@
 //! Today: the suggestion, each person's run and what their moves add up to.
 
+use std::collections::HashSet;
+
 use chrono::{Local, NaiveDate, Utc};
 use ow_core::presence::Presence;
+use ow_core::session_state::{self, Activity};
+use ow_core::terms;
 use ow_core::progress::{self, Standing};
 use ow_core::suggest::{self, Signals, Suggestion};
 use ow_core::{Budget, DayRun, Move, MoveRef, Stage, Store};
@@ -36,7 +40,17 @@ fn today() -> NaiveDate {
     Local::now().date_naive()
 }
 
-fn signals(v: &ProjectView) -> Signals {
+/// Projects with a Claude session stopped on a question, as the session hooks last reported.
+fn waiting_projects() -> HashSet<String> {
+    let states = session_state::dir();
+    terms::load(&terms::registry_path())
+        .into_iter()
+        .filter(|t| session_state::load(&states, &t.id).is_some_and(|s| s.activity == Activity::Needs))
+        .map(|t| t.project)
+        .collect()
+}
+
+fn signals(v: &ProjectView, waiting: &HashSet<String>) -> Signals {
     let last = [v.last_session_at, v.project.worked_at, v.repo.as_ref().and_then(|r| r.last_commit_at)].into_iter().flatten().max();
     Signals {
         id: v.project.id.clone(),
@@ -44,8 +58,7 @@ fn signals(v: &ProjectView) -> Signals {
         open_moves: v.moves.iter().filter(|m| m.open()).count(),
         progress: v.progress,
         live: v.live,
-        // Filled by the session hooks once they exist; until then no session can be known to wait.
-        session_waiting: false,
+        session_waiting: waiting.contains(&v.project.id),
         open_prs: v.plan.map(|p| p.open_prs).unwrap_or(0),
         quiet_days: last.map(|at| (Utc::now() - at).num_days()),
     }
@@ -64,7 +77,8 @@ fn person(store: &Store, all_moves: &[Move], login: &str, presence: Option<&Pres
 /// Built as part of the field load, from views that are already in hand.
 pub fn build(store: &Store, views: &[ProjectView], me: &str, logins: &[String], presence: &[Presence]) -> Today {
     let all_moves: Vec<Move> = views.iter().flat_map(|v| v.moves.iter().cloned()).collect();
-    let workable: Vec<Signals> = views.iter().filter(|v| matches!(v.stage, Stage::Now | Stage::Ideas)).map(signals).collect();
+    let waiting = waiting_projects();
+    let workable: Vec<Signals> = views.iter().filter(|v| matches!(v.stage, Stage::Now | Stage::Ideas)).map(|v| signals(v, &waiting)).collect();
     Today {
         date: today(),
         me: person(store, &all_moves, me, None),

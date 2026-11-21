@@ -6,6 +6,7 @@
   import { field } from "$lib/stores/field.svelte";
   import { nav, SHEET_TABS, type SheetTab } from "$lib/stores/nav.svelte";
   import { t, type Key } from "$lib/i18n/index.svelte";
+  import AskBar from "../ask/AskBar.svelte";
   import MoveButtons from "../shared/MoveButtons.svelte";
   import MoveList from "../shared/MoveList.svelte";
   import Sigil from "../shared/Sigil.svelte";
@@ -76,6 +77,8 @@
     {:else}
       <SheetNotebook {view} />
     {/if}
+    <!-- At the end of every tab, after what is there has been read. Not on someone else's day. -->
+    {#if !nav.viewer}<AskBar {view} lead={tab === "moves" ? "moves" : "ask"} />{/if}
   </div>
 
   <div class="sfoot">

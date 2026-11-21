@@ -2,6 +2,7 @@ import { onSynced } from "$lib/api";
 import { applyHash } from "$lib/browserHash";
 import { FIELD_REFRESH_MS, GITHUB_REFRESH_MS, UPDATE_CHECK_MS } from "$lib/constants";
 import { field } from "$lib/stores/field.svelte";
+import { terms } from "$lib/stores/terms.svelte";
 
 /**
  * Loads the field and keeps it fresh while the window lives: on a timer, when the window gains
@@ -13,6 +14,7 @@ export function startBackground(): () => void {
     .then(applyHash)
     .then(() => field.refreshGithub());
   void field.checkUpdate();
+  void terms.watch();
 
   const timers = [
     setInterval(() => field.load(), FIELD_REFRESH_MS),

@@ -12,6 +12,7 @@
   import Review from "$lib/components/manage/Review.svelte";
   import Settings from "$lib/components/manage/Settings.svelte";
   import ProjectPage from "$lib/components/project/ProjectPage.svelte";
+  import Sessions from "$lib/components/sessions/Sessions.svelte";
   import ProjectSheet from "$lib/components/sheet/ProjectSheet.svelte";
   import Overlay from "$lib/components/shell/Overlay.svelte";
   import Rail from "$lib/components/shell/Rail.svelte";
@@ -38,6 +39,8 @@
         {#key field.open.project.id}<ProjectPage view={field.open} />{/key}
       {:else if screen === "field"}
         <FieldBoard />
+      {:else if screen === "sessions"}
+        <Sessions />
       {:else if screen === "hatchery"}
         <Hatchery />
       {:else if screen === "review"}

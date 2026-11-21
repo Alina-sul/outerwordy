@@ -1,6 +1,7 @@
 <script lang="ts">
   import { field } from "$lib/stores/field.svelte";
   import { nav, NUMBERED_SCREENS, type Screen } from "$lib/stores/nav.svelte";
+  import { terms } from "$lib/stores/terms.svelte";
   import { t } from "$lib/i18n/index.svelte";
   import { SCREEN_LABEL } from "$lib/i18n/screens";
 
@@ -8,6 +9,7 @@
   const colors: Partial<Record<Screen, string>> = {
     today: "cyan",
     field: "pink",
+    sessions: "violet",
     hatchery: "green",
   };
   const onField = $derived(field.projects.filter((p) => p.stage !== "shelf").length);
@@ -26,6 +28,7 @@
       <i class="nd"></i>
       <span class="grow">{t(SCREEN_LABEL[s])}</span>
       {#if s === "field"}<span class="mono">{onField}</span>{/if}
+      {#if s === "sessions" && terms.list.length}<span class="mono">{terms.list.length}</span>{/if}
       <kbd>⌘{i + 1}</kbd>
     </button>
   {/each}

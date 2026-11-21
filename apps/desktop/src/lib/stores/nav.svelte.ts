@@ -4,6 +4,7 @@ import { HISTORY_LIMIT, RECENT_LIMIT } from "$lib/constants";
 export const SCREENS = [
   "today",
   "field",
+  "sessions",
   "hatchery",
   "review",
   "discover",
@@ -11,8 +12,8 @@ export const SCREENS = [
   "settings",
 ] as const;
 export type Screen = (typeof SCREENS)[number];
-/** The screens ⌘1, ⌘2, ⌘3… open, in that order. Sessions joins this list when it exists. */
-export const NUMBERED_SCREENS: Screen[] = ["today", "field", "hatchery"];
+/** The screens ⌘1, ⌘2, ⌘3… open, in that order. */
+export const NUMBERED_SCREENS: Screen[] = ["today", "field", "sessions", "hatchery"];
 
 export const PROJECT_TABS = ["moves", "session", "details"] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];

@@ -102,57 +102,59 @@ matters; milestones 1 and 2 can overlap once milestone 0 is done.
 
 ### 0 · Data and sync
 
-- [ ] 0.1 Split `model.rs` into a `model/` folder and add `Move`, `Note`, `DayRun` with serde tests
-- [ ] 0.2 Store: read and write moves, notes and day files in the layout above
-- [ ] 0.3 Envelope ops for moves and notes in `patch.rs`, so the one write path still holds; document them in `CONTRACT.md`
-- [ ] 0.4 `next` derives from the first open move; a project with only the old `next` string keeps working and converts on first edit
-- [ ] 0.5 Sync: debounce commit and push, pull on a 60 second timer while focused
-- [ ] 0.6 Sync: conflict handling (re-apply local envelope, newer `updatedAt` wins per move), tested with two clones of one bare repo
-- [ ] 0.7 `progress.rs`: XP, level and streak per login derived from moves, with half credit for come back to
-- [ ] 0.8 CLI: `ow move add|start|done|back` and `ow note add`, so Claude Code can write moves
+- [x] 0.1 Split `model.rs` into a `model/` folder and add `Move`, `Note`, `DayRun` with serde tests
+- [x] 0.2 Store: read and write moves, notes and day files in the layout above
+- [x] 0.3 Envelope ops for moves and notes in `patch.rs`, so the one write path still holds; document them in `CONTRACT.md`
+- [x] 0.4 `next` derives from the first open move; a project with only the old `next` string keeps working and converts on first edit
+- [x] 0.5 Sync: debounce commit and push, pull on a 60 second timer while focused
+- [x] 0.6 Sync: conflict handling (re-apply local envelope, newer `updatedAt` wins per move), tested with two clones of one bare repo
+- [x] 0.7 `progress.rs`: XP, level and streak per login derived from moves, with half credit for come back to
+- [x] 0.8 CLI: `ow move add|start|done|back` and `ow note add`, so Claude Code can write moves
 
 ### 1 · Today and moves (works with the external terminal)
 
-- [ ] 1.1 Tokens and primitives from the design page: colour-by-meaning tokens, tinted panel, pill, button variants, move row
-- [ ] 1.2 i18n keys for every new string in `en.ts` and `he.ts`; Hebrew is the default language for a new install
-- [ ] 1.3 `suggest.rs`: rank projects for today and give each its one-line reason (session waiting, close to done, gone quiet, PR waiting); pure, tested, no model call
-- [ ] 1.4 Today, planning: time presets, project cards with a pick tick, build the run, write the day file
-- [ ] 1.5 Today, the run: now card, trail, Start, Finished, come back, Not today, park an idea, today's creature
-- [ ] 1.6 Field: one board with four lanes replaces the four stage screens; rail becomes Today, Field, Sessions, Hatchery
-- [ ] 1.7 Project popup: overview (computed status), moves, notebook; an idea becomes a move in one click
-- [ ] 1.8 Project page: split `OpenProject.svelte` into a folder; Moves is the main tab; today's drawers move under Details
-- [ ] 1.9 Switching: recent strip, upgraded Jump, ⌃Tab and ⌘[ ⌘] history
+- [x] 1.1 Tokens and primitives from the design page: colour-by-meaning tokens, tinted panel, pill, button variants, move row
+- [x] 1.2 i18n keys for every new string in `en.ts` and `he.ts`; Hebrew is the default language for a new install
+- [x] 1.3 `suggest.rs`: rank projects for today and give each its one-line reason (session waiting, close to done, gone quiet, PR waiting); pure, tested, no model call
+- [x] 1.4 Today, planning: time presets, project cards with a pick tick, build the run, write the day file
+- [x] 1.5 Today, the run: now card, trail, Start, Finished, come back, Not today, park an idea, today's creature
+- [x] 1.6 Field: one board with four lanes replaces the four stage screens; rail becomes Today, Field, Sessions, Hatchery
+- [x] 1.7 Project popup: overview (computed status), moves, notebook; an idea becomes a move in one click
+- [x] 1.8 Project page: split `OpenProject.svelte` into a folder; Moves is the main tab; today's drawers move under Details
+- [x] 1.9 Switching: recent strip, upgraded Jump, ⌃Tab and ⌘[ ⌘] history
 
 ### 1b · Tell Claude (after milestone 1; does not need the embedded terminal)
 
-- [ ] 1b.0 Spike: one headless Claude run from Rust in a project folder; confirm the flags for a single prompt, structured output and the session id needed to resume
-- [ ] 1b.1 `ask.rs`: build the context (plan, moves, notebook), run Claude once, return text or a parsed envelope; one run per project; tested against a fake binary
-- [ ] 1b.2 Tell Claude bar and result card: working state, proposal through the existing envelope preview with Apply and Discard, answer with Save to notebook
-- [ ] 1b.3 Place the bar in the popup tabs and under the moves; Continue in a session resumes the run in a terminal
+- [x] 1b.0 Spike: one headless Claude run from Rust in a project folder; confirm the flags for a single prompt, structured output and the session id needed to resume
+- [x] 1b.1 `ask.rs`: build the context (plan, moves, notebook), run Claude once, return text or a parsed envelope; one run per project; tested against a fake binary
+- [x] 1b.2 Tell Claude bar and result card: working state, proposal through the existing envelope preview with Apply and Discard, answer with Save to notebook
+- [x] 1b.3 Place the bar in the popup tabs and under the moves; Continue in a session resumes the run in a terminal
 
 ### 2 · Embedded terminal
 
-- [ ] 2.0 Spike, thrown away after: a pty and xterm.js inside the Tauri window running Claude Code (keys, resize, colours, Hebrew window around an LTR terminal); record the outcome in `DECISIONS.md`
-- [ ] 2.1 `crates/pty`: detached host process per session, unix socket, scrollback ring, attach, input, resize, hang up
-- [ ] 2.2 Tauri bridge: open, attach, write, resize, close, streaming output over a channel; local session registry
-- [ ] 2.3 `Terminal.svelte` (xterm.js and the fit addon, bundled) and the Session tab: session tabs, new shell, start panel, collapsible moves sidebar
-- [ ] 2.4 Start on a Claude move: start or resume `claude` in the project folder and write the move into it; keep the external terminal as a Settings fallback
-- [ ] 2.5 Sessions screen: every open terminal grouped by state, opens its project
+- [ ] 2.0 Try it by hand in the installed app: Claude Code inside the terminal pane (keys, resize, colours, the Hebrew window around it) and `/compact` from the Compact button. Everything under it is built and tested in pieces; nobody has yet watched the whole thing run in the real window
+- [x] 2.1 `crates/pty`: detached host process per session, unix socket, scrollback ring, attach, input, resize, hang up
+- [x] 2.2 Tauri bridge: open, attach, write, resize, close, streaming output over a channel; local session registry
+- [x] 2.3 `Terminal.svelte` (xterm.js and the fit addon, bundled) and the Session tab: session tabs, new shell, start panel, collapsible moves sidebar
+- [x] 2.4 Start on a Claude move: start or resume `claude` in the project folder and write the move into it; keep the external terminal as a Settings fallback
+- [x] 2.5 Sessions screen: every open terminal grouped by state, opens its project
 
 ### 3 · Session sync
 
-- [ ] 3.0 Spike: confirm the hook events and payloads, where context size can be read in the session transcript, and that writing `/compact` into the pty works
-- [ ] 3.1 `ow hook <event>`: read the hook payload, write the local session state; `ow hooks install` and `uninstall` add marked entries to Claude Code settings after showing the change
-- [ ] 3.2 State watcher to window event: needs you, working, idle on tabs, cards and the top bar; one macOS notification when a session starts needing you
-- [ ] 3.3 Context number and Compact button per session; the buttons under the terminal that type a command, listed in config
-- [ ] 3.4 A move of kind answer ticks itself when its session stops needing you; show Claude's own to-do list beside the moves
+- [x] 3.0 Spike: confirm the hook events and payloads, where context size can be read in the session transcript, and that writing `/compact` into the pty works
+- [x] 3.1 `ow hook <event>`: read the hook payload, write the local session state; `ow hooks install` and `uninstall` add marked entries to Claude Code settings after showing the change
+- [x] 3.2 State watcher to window event: needs you, working, idle on tabs, the Sessions screen, Today and the top bar
+- [ ] 3.2b One macOS notification when a session starts needing you, and the state dot on Field cards and the recent strip
+- [x] 3.3 Context number and Compact button per session; the buttons under the terminal that type a command, listed in config
+- [x] 3.4 Claude's own to-do list beside the moves
+- [ ] 3.4b A move ticks itself when the session it was started for finishes its turn (needs a rule for "finished" the person trusts)
 
 ### 4 · Together
 
-- [ ] 4.1 Presence carries the move in progress; avatars and the here-now pill on cards, popup and project page
-- [ ] 4.2 The Me and Dor switch and the read-only day view, read from `days/<login>/`
-- [ ] 4.3 Hatchery: level, streak, the week as creatures, closest to hatching, the two of us
-- [ ] 4.4 Dor's first run: `ow init` checks, a short section in the README, a build he can install
+- [x] 4.1 Presence carries the move in progress; avatars and the here-now pill on cards, popup and project page
+- [x] 4.2 The Me and Dor switch and the read-only day view, read from `days/<login>/`
+- [x] 4.3 Hatchery: level, streak, the week as creatures, closest to hatching, the two of us
+- [x] 4.4 Dor's first run: `ow init` checks, a short section in the README, a build he can install
 
 ## Risks
 

@@ -11,13 +11,28 @@ see the next move, and step into the terminal.
 - **Continue in terminal** reopens the latest Claude Code session for the project.
 - English and Hebrew, dark and light.
 
-## Set up
+## Install
+
+On an Apple Silicon Mac with the GitHub CLI logged in (`brew install gh && gh auth login`):
 
 ```sh
-cargo build --release -p ow && cp target/release/ow ~/.local/bin/   # or anywhere on PATH
-ow init --data ~/outerwordy-data --user <github-login> --remote git@github.com:Alina-sul/outerwordy-data.git
-cd apps/desktop && pnpm install && pnpm tauri dev
+bash ~/Downloads/install-outerwordy.sh
 ```
 
-The data repo is shared: clone `outerwordy-data` to the same path on both machines, or point
-`ow init --data` at your clone.
+`install-outerwordy.sh` is attached to every release and lives in `scripts/`. It accepts the
+invitations to the two private repos, installs the newest release into Applications, links the
+`ow` command, clones the shared data to `~/outerwordy-data` and opens the app. After that the
+app updates itself: a green button appears at the top of the window when a new version is out.
+
+Sessions inside the app need [Claude Code](https://claude.com/claude-code) installed and logged in.
+
+## Work on it
+
+```sh
+cargo build -p ow                                  # the helper the app starts terminals with
+cd apps/desktop && pnpm install && pnpm tauri dev  # the app, against your real data
+cd apps/desktop && pnpm dev                        # the interface alone in a browser, on sample data
+```
+
+`scripts/release.sh <version> "notes"` publishes a release from a clean commit that is on main.
+The plan and what is left are in `docs/PLAN.md`.

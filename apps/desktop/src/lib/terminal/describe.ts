@@ -1,0 +1,48 @@
+import type { Key } from "$lib/i18n/index.svelte";
+import { CONTEXT_HOT, CONTEXT_WARN } from "./constants";
+import type { Activity, Need, Term } from "./types";
+
+/** The colour token each activity shows in, the same on every screen. */
+export const ACTIVITY_COLOR: Record<Activity, string> = {
+  needs: "amber",
+  running: "violet",
+  idle: "fg3",
+  ended: "fg3",
+};
+
+export const ACTIVITY_LABEL: Record<Activity, Key> = {
+  needs: "term.state.needs",
+  running: "term.state.running",
+  idle: "term.state.idle",
+  ended: "term.state.ended",
+};
+
+/** What a session is doing. A shell, or a Claude session that has not reported yet, is idle. */
+export const activityOf = (term: Term): Activity => term.state?.activity ?? "idle";
+
+/** The label for what a waiting session wants, and whether Enter alone answers it. */
+export function describeNeed(need: Need): { key: Key; acceptWithEnter: boolean } {
+  switch (need.kind) {
+    case "plan":
+      return { key: "term.need.plan", acceptWithEnter: true };
+    case "permission":
+      return { key: "term.need.permission", acceptWithEnter: true };
+    case "question":
+      return { key: "term.need.question", acceptWithEnter: false };
+    case "notice":
+      return { key: "term.need.notice", acceptWithEnter: false };
+  }
+}
+
+/** The colour of a context size: calm, worth compacting, nearly full. */
+export function contextColor(tokens: number): string {
+  if (tokens > CONTEXT_HOT) return "coral";
+  return tokens > CONTEXT_WARN ? "amber" : "cyan";
+}
+
+/** A short name for a session's tab: its kind, numbered when a project has several of it. */
+export function tabName(term: Term, siblings: Term[]): string {
+  const same = siblings.filter((t) => t.kind === term.kind);
+  const at = same.findIndex((t) => t.id === term.id) + 1;
+  return same.length > 1 ? `${term.kind} ${at}` : term.kind;
+}

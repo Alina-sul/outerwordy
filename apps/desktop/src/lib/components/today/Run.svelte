@@ -9,6 +9,7 @@
   import KindPill from "../shared/KindPill.svelte";
   import MoveMark from "../shared/MoveMark.svelte";
   import Sigil from "../shared/Sigil.svelte";
+  import NeedsStrip from "../terminal/NeedsStrip.svelte";
   import DayCard from "./DayCard.svelte";
   import NowCard from "./NowCard.svelte";
   import OtherNow from "./OtherNow.svelte";
@@ -44,6 +45,7 @@
 
 <div class="cols">
   <div class="stack">
+    <NeedsStrip />
     {#if !now}
       <div class="banner flash" style="--c:var(--green)">
         <div class="m"><b>{t("run.cleared")}</b> {t("run.cleared.sub", { n: done })}</div>

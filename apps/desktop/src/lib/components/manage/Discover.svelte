@@ -6,6 +6,13 @@
   import Sigil from "../shared/Sigil.svelte";
 
   const lang = $derived(field.config?.lang ?? "en");
+  // One run at a time, so a second click cannot add the same repos twice.
+  let adding = $state(false);
+  async function addAll() {
+    adding = true;
+    await field.addAllCandidates();
+    adding = false;
+  }
 </script>
 
 <section class="discover">
@@ -17,6 +24,15 @@
   </header>
   {#if field.candidates.length === 0}
     <p class="mono empty">{t("discover.empty")}</p>
+  {:else}
+    <!-- Before the list: on a first run most of what was found is wanted, and the few that are
+         not are quicker to exclude first or archive after than to add the rest one by one. -->
+    <div class="row">
+      <button class="btn" disabled={adding} onclick={addAll}
+        >{t("discover.addAll", { n: field.candidates.length })}</button
+      >
+      <span class="mono">{t("discover.addAll.hint")}</span>
+    </div>
   {/if}
   <div class="list">
     {#each field.candidates as c (c.path)}

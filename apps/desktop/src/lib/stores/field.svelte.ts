@@ -195,16 +195,38 @@ class FieldStore {
     }
   }
 
-  /** Turns a found repo into a project and opens it on its details. */
-  async addCandidate(path: string): Promise<void> {
+  /** Turns a found repo into a project. Returns its id, or `null` when it could not be added. */
+  private async adopt(path: string): Promise<string | null> {
     try {
       const r = await api.addCandidate(path);
       this.swap(r.view);
       this.candidates = this.candidates.filter((c) => c.path !== path);
       this.reportSync(r.sync);
-      nav.openProject(r.view.project.id, "details");
+      return r.view.project.id;
     } catch (e) {
       this.say(String(e));
+      return null;
+    }
+  }
+
+  /** Turns a found repo into a project and opens it on its details. */
+  async addCandidate(path: string): Promise<void> {
+    const id = await this.adopt(path);
+    if (id) nav.openProject(id, "details");
+  }
+
+  /**
+   * Turns every found repo into a project, for a first run on a Mac full of repos. Lands on the
+   * field, where they all are; one that fails stays in the list with its reason shown.
+   */
+  async addAllCandidates(): Promise<void> {
+    let added = 0;
+    for (const candidate of [...this.candidates]) {
+      if (await this.adopt(candidate.path)) added += 1;
+    }
+    if (added) {
+      this.say(i18n.t("discover.added", { n: added }));
+      nav.go("field");
     }
   }
 

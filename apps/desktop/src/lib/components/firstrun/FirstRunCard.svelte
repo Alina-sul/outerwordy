@@ -33,6 +33,9 @@
     <div class="row">
       {#if found}
         <button class="btn sm" onclick={() => nav.go("discover")}>{t("first.mac.choose")}</button>
+        <button class="btn fin sm" onclick={() => field.addAllCandidates()}
+          >{t("discover.addAll", { n: found })}</button
+        >
       {/if}
       <button class="btn t sm" style="--c:var(--cyan)" onclick={() => nav.go("settings")}
         >{t("first.mac.folders")}</button

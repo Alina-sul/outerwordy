@@ -5,7 +5,8 @@ use std::io::Read;
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::Utc;
 use ow_core::{derive_stage, sigil, Config, Envelope, Project, SessionScanner, Stage, StageInput, Store};
-use ow_core::{discover, github, repo, session_state, write};
+use ow_core::ask::{self, AskMode};
+use ow_core::{discover, github, repo, session_state, update, write};
 
 const HELP: &str = "ow — outerwordy from the terminal
 
@@ -17,6 +18,8 @@ const HELP: &str = "ow — outerwordy from the terminal
   ow move add <id> <text> [--size S|M|L] [--own]       add a move (--own: done by a person, not Claude)
   ow move start|done|back|todo|drop <id> <moveId>      change a move's state
   ow note <id> idea|link|doc <title> [--url URL]       save something in the project's notebook
+  ow ask <id> <text> [--moves]                         ask Claude about a project; --moves asks for a change to its moves
+  ow update [--apply]                                  look for a newer release of the app; --apply installs it
   ow touch <id> [--next TEXT]                          mark work happening now
   ow wait <id> <on what>                               block on something outside the code
   ow unwait <id>                                       clear the block
@@ -50,7 +53,7 @@ impl Args {
         let mut it = raw.into_iter().peekable();
         while let Some(a) = it.next() {
             if let Some(name) = a.strip_prefix("--") {
-                let takes_value = !matches!(name, "json" | "dry-run" | "off" | "help" | "own");
+                let takes_value = !matches!(name, "json" | "dry-run" | "off" | "help" | "own" | "moves" | "apply");
                 let value = if takes_value { it.next() } else { None };
                 flags.push((name.to_owned(), value));
             } else {
@@ -109,6 +112,7 @@ fn run() -> Result<()> {
     match cmd {
         "init" => return init(&args, &mut config),
         "config" => return set_config(&args, &mut config),
+        "update" => return update_cmd(&args, &config),
         _ => {}
     }
     let store = Store::open(&config.data_dir);
@@ -122,6 +126,7 @@ fn run() -> Result<()> {
         "moves" => moves_cmd(args.pos(1)?, &store),
         "move" => move_cmd(&args, &store, &config),
         "note" => note_cmd(&args, &store, &config),
+        "ask" => ask_cmd(&args, &store, &config),
         "touch" => edit(args.pos(1)?, &store, &config, "touch", |p| {
             p.worked_at = Some(Utc::now());
             p.waiting_on = None;
@@ -186,6 +191,47 @@ fn init(args: &Args, config: &mut Config) -> Result<()> {
         }
     }
     println!("data repo: {}\nuser: {}\nconfig: {}", config.data_dir.display(), config.user, Config::path().display());
+    Ok(())
+}
+
+/// `ow update [--apply]`: looks for a newer release than the app this `ow` lives in, and with
+/// `--apply` installs it in place. The same code the window's update button runs.
+fn update_cmd(args: &Args, config: &Config) -> Result<()> {
+    let exe = std::env::current_exe()?.canonicalize()?;
+    let bundle = update::bundle_of(&exe).ok_or_else(|| anyhow!("this ow is not inside Outerwordy.app, so there is nothing to update"))?;
+    let current = update::bundle_version(&bundle)?;
+    let Some(found) = update::check(&config.update_repo, &current)? else {
+        println!("{current} is the newest release");
+        return Ok(());
+    };
+    println!("{current} → {} is available", found.version);
+    if args.has("apply") {
+        update::apply(&config.update_repo, &found, &bundle, &Config::path().with_file_name("update"))?;
+        println!("installed {} at {}; open the app again", found.version, bundle.display());
+    }
+    Ok(())
+}
+
+/// `ow ask <id> <text> [--moves]`: one Tell Claude run from the terminal. Prints the answer, and
+/// with `--moves` the change Claude proposes; nothing is written.
+fn ask_cmd(args: &Args, store: &Store, config: &Config) -> Result<()> {
+    let id = args.pos(1)?;
+    let p = store.load(id)?.ok_or_else(|| anyhow!("no project `{id}`"))?;
+    let mode = if args.has("moves") { AskMode::Moves } else { AskMode::Ask };
+    let said = args.positional[2..].join(" ");
+    let dir = p.local_path.as_deref().map(repo::expand_home).filter(|d| d.is_dir()).unwrap_or_else(|| store.root().join("projects").join(id));
+    let answer = ask::run(&dir, &ask::build_prompt(&p, &store.load_moves(id), &store.load_notes(id), mode, &said, &config.lang))?;
+    println!("{}", answer.text);
+    if let Some(envelope) = &answer.envelope {
+        println!("\nproposed change (apply it with `ow paste`):\n{envelope}");
+        let outcome = write::plan_write(store, &Envelope::parse(envelope)?, &config.user, "claude")?;
+        for c in &outcome.preview.changes {
+            println!("  {:<12} {} → {}", c.field, c.before.clone().unwrap_or_else(|| "—".into()), c.after.clone().unwrap_or_else(|| "—".into()));
+        }
+    }
+    if let Some(session) = &answer.session_id {
+        println!("\ncontinue with: claude --resume {session}");
+    }
     Ok(())
 }
 

@@ -80,7 +80,8 @@ pub fn check(repo: &str, current: &str) -> Result<Option<Update>> {
     Ok(parse_release(&String::from_utf8_lossy(&out.stdout), current))
 }
 
-fn bundle_version(bundle: &Path) -> Result<String> {
+/// The version a bundle says it is, from its `Info.plist`.
+pub fn bundle_version(bundle: &Path) -> Result<String> {
     let plist = bundle.join("Contents/Info.plist");
     run("/usr/libexec/PlistBuddy", &["-c", "Print :CFBundleShortVersionString", &plist.to_string_lossy()])
 }

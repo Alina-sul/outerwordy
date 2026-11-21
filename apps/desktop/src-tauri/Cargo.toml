@@ -13,6 +13,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 ow-core.workspace = true
+ow-pty.workspace = true
+uuid = { version = "1", features = ["v4"] }
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true

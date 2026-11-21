@@ -15,6 +15,7 @@ pub mod patch;
 pub mod presence;
 pub mod progress;
 pub mod repo;
+pub mod session_state;
 pub mod sessions;
 pub mod shell_path;
 pub mod sigil;
@@ -22,6 +23,7 @@ pub mod stage;
 pub mod store;
 pub mod suggest;
 pub mod terminal;
+pub mod terms;
 pub mod update;
 pub mod write;
 

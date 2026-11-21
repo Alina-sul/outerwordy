@@ -5,7 +5,7 @@ use std::io::Read;
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::Utc;
 use ow_core::{derive_stage, sigil, Config, Envelope, Project, SessionScanner, Stage, StageInput, Store};
-use ow_core::{discover, github, repo, write};
+use ow_core::{discover, github, repo, session_state, write};
 
 const HELP: &str = "ow — outerwordy from the terminal
 
@@ -79,10 +79,25 @@ fn pty_host(raw: &[String]) -> Result<()> {
     ow_pty::host::run(&spec).context("terminal host")
 }
 
+/// `ow hook <event> --term <id>`: called by Claude Code inside a session the app started, with
+/// the event's JSON on stdin. It must be quick and must never fail the session it reports on.
+fn hook(raw: &[String]) {
+    let (Some(event), Some(term)) = (raw.first(), raw.iter().position(|a| a == "--term").and_then(|i| raw.get(i + 1))) else { return };
+    let mut text = String::new();
+    let _ = std::io::stdin().read_to_string(&mut text);
+    let payload = serde_json::from_str(&text).unwrap_or(serde_json::Value::Null);
+    let _ = session_state::record(&session_state::dir(), term, event, &payload);
+}
+
 fn run() -> Result<()> {
     let raw: Vec<String> = std::env::args().skip(1).collect();
-    if raw.first().map(String::as_str) == Some("pty-host") {
-        return pty_host(&raw[1..]);
+    match raw.first().map(String::as_str) {
+        Some("pty-host") => return pty_host(&raw[1..]),
+        Some("hook") => {
+            hook(&raw[1..]);
+            return Ok(());
+        }
+        _ => {}
     }
     let args = Args::parse(raw);
     let cmd = args.positional.first().map(String::as_str).unwrap_or("help");

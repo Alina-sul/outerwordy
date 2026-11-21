@@ -17,6 +17,7 @@ use tauri::State;
 
 use crate::AppState;
 
+pub(crate) mod terminal;
 mod today;
 
 pub(crate) type CmdResult<T> = Result<T, String>;
@@ -385,5 +386,5 @@ fn update_apply(app: tauri::AppHandle, state: State<AppState>, update: Update) -
 }
 
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![load_field, refresh_github, preview, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review, app_version, update_check, update_apply, today::plan_day, today::set_run, today::clear_day]
+    tauri::generate_handler![load_field, refresh_github, preview, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review, app_version, update_check, update_apply, today::plan_day, today::set_run, today::clear_day, terminal::term_list, terminal::term_start, terminal::term_attach, terminal::term_write, terminal::term_resize, terminal::term_detach, terminal::term_end]
 }

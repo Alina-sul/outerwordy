@@ -2471,11 +2471,13 @@ dependencies = [
  "chrono",
  "dirs 6.0.0",
  "ow-core",
+ "ow-pty",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-opener",
+ "uuid",
 ]
 
 [[package]]

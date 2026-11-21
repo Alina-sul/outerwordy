@@ -1,0 +1,163 @@
+//! Terminals inside the window: start a session, attach to it, type into it, end it.
+//! The session itself lives in a detached host (`ow-pty`); these commands are the bridge.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use chrono::Utc;
+use ow_core::session_state::{self, SessionState};
+use ow_core::terms::{self, Term, TermKind};
+use ow_core::{repo, Store};
+use ow_pty::{Conn, Event, Spec};
+use serde::Serialize;
+use tauri::ipc::{Channel, InvokeResponseBody};
+use tauri::State;
+
+use super::{config, err, CmdResult};
+use crate::AppState;
+
+/// The size a session starts at; the window resizes it as soon as it attaches.
+const START_COLS: u16 = 120;
+const START_ROWS: u16 = 32;
+
+/// The connections this window holds open, by terminal id: the writing half of each.
+#[derive(Default)]
+pub struct Attached(Mutex<HashMap<String, Conn>>);
+
+/// One terminal as the window lists it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TermView {
+    #[serde(flatten)]
+    pub term: Term,
+    /// Whether its program is still running.
+    pub alive: bool,
+    /// What Claude is doing in it, when it is a Claude session that has reported.
+    pub state: Option<SessionState>,
+}
+
+/// The `ow` binary that sits beside this executable: inside the app bundle when installed,
+/// in `target/<profile>` during development.
+fn ow_path() -> CmdResult<PathBuf> {
+    let exe = std::env::current_exe().and_then(|e| e.canonicalize()).map_err(err)?;
+    let ow = exe.with_file_name("ow");
+    if ow.exists() {
+        Ok(ow)
+    } else {
+        Err(format!("the ow helper is missing next to the app ({}); build it with `cargo build -p ow`", ow.display()))
+    }
+}
+
+fn shell() -> String {
+    std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into())
+}
+
+fn view(term: Term) -> TermView {
+    let state = session_state::load(&session_state::dir(), &term.id);
+    TermView { alive: ow_pty::alive(&terms::sock_path(&term.id)), state, term }
+}
+
+fn find(id: &str) -> CmdResult<Term> {
+    terms::load(&terms::registry_path()).into_iter().find(|t| t.id == id).ok_or_else(|| format!("no terminal {id}"))
+}
+
+fn start_host(term: &Term, resume: bool, prompt: Option<&str>) -> CmdResult<()> {
+    let ow = ow_path()?;
+    let spec = Spec { sock: terms::sock_path(&term.id), cwd: PathBuf::from(&term.cwd), cols: START_COLS, rows: START_ROWS, argv: terms::argv(term, &ow, &shell(), resume, prompt) };
+    ow_pty::spawn_host(&ow, &spec).map_err(err)
+}
+
+/// Every terminal this Mac remembers, oldest first.
+#[tauri::command]
+pub fn term_list() -> Vec<TermView> {
+    terms::load(&terms::registry_path()).into_iter().map(view).collect()
+}
+
+/// Starts a new session in a project's folder. For a Claude session `prompt` becomes its first
+/// message and `move_id` records which move it was started for.
+#[tauri::command(async)]
+pub fn term_start(state: State<AppState>, project: String, kind: TermKind, prompt: Option<String>, move_id: Option<String>) -> CmdResult<TermView> {
+    let p = Store::open(config(&state).data_dir).load(&project).map_err(err)?.ok_or_else(|| format!("no project {project}"))?;
+    let dir = p.local_path.ok_or("this project has no local folder yet; add one in its details")?;
+    let cwd = repo::expand_home(&dir);
+    if !cwd.is_dir() {
+        return Err(format!("the project folder {} does not exist on this Mac", cwd.display()));
+    }
+    let term = Term { id: uuid::Uuid::new_v4().to_string(), project, kind, cwd: cwd.to_string_lossy().into_owned(), created_at: Utc::now(), move_id };
+    start_host(&term, false, prompt.as_deref())?;
+    terms::add(&terms::registry_path(), term.clone()).map_err(err)?;
+    Ok(view(term))
+}
+
+/// Connects the window to a terminal and streams its output: raw bytes for what the program
+/// prints, then one `{"exit": code}` when it ends. A session whose host is gone is started
+/// again first: Claude resumes the same conversation, a shell starts fresh.
+#[tauri::command(async)]
+pub fn term_attach(state: State<AppState>, id: String, cols: u16, rows: u16, on_event: Channel<InvokeResponseBody>) -> CmdResult<()> {
+    let term = find(&id)?;
+    let sock = terms::sock_path(&id);
+    if !ow_pty::alive(&sock) {
+        start_host(&term, term.kind == TermKind::Claude, None)?;
+    }
+    let mut reader = Conn::attach(&sock).map_err(err)?;
+    let mut writer = reader.try_clone().map_err(err)?;
+    writer.resize(cols, rows).map_err(err)?;
+    if let Some(old) = state.attached.0.lock().map_err(err)?.insert(id, writer) {
+        old.close();
+    }
+    std::thread::spawn(move || {
+        while let Some(event) = reader.read() {
+            let body = match event {
+                Event::Output(bytes) => InvokeResponseBody::Raw(bytes),
+                Event::Exit(code) => InvokeResponseBody::Json(format!("{{\"exit\":{code}}}")),
+            };
+            // The window closed this channel: stop reading, the session carries on in its host.
+            if on_event.send(body).is_err() {
+                reader.close();
+                break;
+            }
+        }
+    });
+    Ok(())
+}
+
+/// Types into a terminal. Works whether or not it is on screen, which is how buttons such as
+/// Compact reach a session in another project.
+#[tauri::command]
+pub fn term_write(state: State<AppState>, id: String, data: String) -> CmdResult<()> {
+    if let Some(conn) = state.attached.0.lock().map_err(err)?.get_mut(&id) {
+        return conn.input(data.as_bytes()).map_err(err);
+    }
+    ow_pty::send_input(&terms::sock_path(&id), data.as_bytes()).map_err(err)
+}
+
+#[tauri::command]
+pub fn term_resize(state: State<AppState>, id: String, cols: u16, rows: u16) -> CmdResult<()> {
+    match state.attached.0.lock().map_err(err)?.get_mut(&id) {
+        Some(conn) => conn.resize(cols, rows).map_err(err),
+        None => Ok(()),
+    }
+}
+
+/// Lets go of a terminal that left the screen. Its program keeps running.
+#[tauri::command]
+pub fn term_detach(state: State<AppState>, id: String) -> CmdResult<()> {
+    if let Some(conn) = state.attached.0.lock().map_err(err)?.remove(&id) {
+        conn.close();
+    }
+    Ok(())
+}
+
+/// Ends the program and forgets the terminal. A Claude conversation stays in Claude's own
+/// history and can still be resumed from the project's session list.
+#[tauri::command]
+pub fn term_end(state: State<AppState>, id: String) -> CmdResult<()> {
+    let sock = terms::sock_path(&id);
+    if let Ok(mut conn) = Conn::attach(&sock) {
+        let _ = conn.hangup();
+    }
+    term_detach(state, id.clone())?;
+    session_state::forget(&session_state::dir(), &id);
+    terms::remove(&terms::registry_path(), &id).map_err(err)
+}

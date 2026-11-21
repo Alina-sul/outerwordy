@@ -33,6 +33,7 @@ One envelope for ChatGPT, Claude and the `ow` CLI. Paste it in the app (⌘V) or
 - `op`: `upsert` merges, `archive` drops, `replace` stores the record exactly as given (the raw editor).
 - Merge rules: scalars replace, `null` clears; `tags` and `resources` union by value (`links` is accepted as an alias); `decisions` append, duplicates by date and text ignored; unknown fields are kept.
 - An unknown `id` creates a project only when `title` and `domain` are present.
+- `localPath` is this machine's folder for the project. It is never written to the shared record; `repo` is what tells another machine which clone is the project's.
 - `id` is a lowercase slug and seeds the creature, so renaming `title` never changes the picture.
 
 ## Moves and notes

@@ -19,6 +19,7 @@ use tauri::State;
 use crate::AppState;
 
 mod ask;
+mod link;
 mod selftest;
 pub(crate) mod terminal;
 mod today;
@@ -170,7 +171,11 @@ fn load_field(state: State<AppState>) -> CmdResult<Field> {
     let cfg = config(&state);
     let store = Store::open(&cfg.data_dir);
     store.init().map_err(err)?;
-    let (projects, warnings) = store.load_all().map_err(err)?;
+    let (mut projects, warnings) = store.load_all().map_err(err)?;
+    let (candidates, repos_named) = link::link_folders(&store, &cfg, &my_login(&cfg), &mut projects);
+    if repos_named {
+        state.sync.request("outerwordy: name project repos");
+    }
     let scanner = SessionScanner::default();
     let running = running_claudes();
     let mut cache = Cache::load();
@@ -197,9 +202,6 @@ fn load_field(state: State<AppState>) -> CmdResult<Field> {
             })
         })
         .collect();
-
-    let known: Vec<String> = views.iter().filter_map(|v| v.project.local_path.clone()).collect();
-    let candidates = discover::scan(&cfg.scan_roots, &known, &cfg.excluded_paths);
 
     // My presence: the project with a live session, if any. Written only when it changes.
     let login = me.as_ref().map(|m| m.login.clone()).unwrap_or_else(|| cfg.user.clone());

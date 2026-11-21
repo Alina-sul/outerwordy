@@ -7,8 +7,9 @@ use std::process::Command;
 use chrono::NaiveDate;
 use serde::Serialize;
 
-use crate::merge;
+use crate::local_paths::{self, LocalPaths};
 use crate::model::{DayRun, Move, Note, Project};
+use crate::{merge, repo};
 use crate::{Error, Result};
 
 #[derive(Debug, Clone)]
@@ -57,8 +58,47 @@ impl Store {
         if !path.exists() {
             return Ok(None);
         }
-        let text = fs::read_to_string(path)?;
-        Ok(Some(serde_json::from_str(&text)?))
+        self.read(&path, &mut local_paths::load(&self.root)).map(Some)
+    }
+
+    /// Reads one record and gives it this machine's folder. A record written before paths were
+    /// per machine still carries one: it is kept for this machine when the folder exists here,
+    /// and taken out of the shared record either way.
+    fn read(&self, path: &Path, paths: &mut LocalPaths) -> Result<Project> {
+        let mut p: Project = serde_json::from_str(&fs::read_to_string(path)?)?;
+        if let Some(shared) = p.local_path.take() {
+            if !paths.contains_key(&p.id) && repo::expand_home(&shared).is_dir() {
+                paths.insert(p.id.clone(), shared);
+                local_paths::save(&self.root, paths)?;
+            }
+            self.write_record(&p)?;
+        }
+        p.local_path = paths.get(&p.id).cloned();
+        Ok(p)
+    }
+
+    /// Writes the shared record: everything about the project except where it is on this Mac.
+    fn write_record(&self, p: &Project) -> Result<()> {
+        let path = self.file(&p.id);
+        fs::create_dir_all(path.parent().unwrap_or(&self.root))?;
+        let mut text = serde_json::to_string_pretty(&Project { local_path: None, ..p.clone() })?;
+        text.push('\n');
+        fs::write(path, text)?;
+        Ok(())
+    }
+
+    /// Records where a project's folder is on this machine (`None` forgets it). Nothing shared
+    /// changes.
+    pub fn set_local_path(&self, id: &str, path: Option<&str>) -> Result<()> {
+        let mut paths = local_paths::load(&self.root);
+        if paths.get(id).map(String::as_str) == path {
+            return Ok(());
+        }
+        match path {
+            Some(path) => paths.insert(id.to_owned(), path.to_owned()),
+            None => paths.remove(id),
+        };
+        local_paths::save(&self.root, &paths)
     }
 
     /// Every project on disk, including archived ones, sorted by id. Unreadable files are skipped
@@ -70,13 +110,14 @@ impl Store {
         if !dir.exists() {
             return Ok((out, warnings));
         }
+        let mut paths = local_paths::load(&self.root);
         for entry in fs::read_dir(dir)? {
             let entry = entry?;
             let path = entry.path().join("project.json");
             if !path.is_file() {
                 continue;
             }
-            match fs::read_to_string(&path).map_err(Error::from).and_then(|t| Ok(serde_json::from_str::<Project>(&t)?)) {
+            match self.read(&path, &mut paths) {
                 Ok(p) => out.push(p),
                 Err(e) => warnings.push(format!("{}: {e}", path.display())),
             }
@@ -85,13 +126,10 @@ impl Store {
         Ok((out, warnings))
     }
 
+    /// Saves a project: the record for everyone, its folder for this machine only.
     pub fn save(&self, p: &Project) -> Result<()> {
-        let path = self.file(&p.id);
-        fs::create_dir_all(path.parent().unwrap())?;
-        let mut text = serde_json::to_string_pretty(p)?;
-        text.push('\n');
-        fs::write(path, text)?;
-        Ok(())
+        self.set_local_path(&p.id, p.local_path.as_deref())?;
+        self.write_record(p)
     }
 
     fn project_dir(&self, id: &str) -> PathBuf {
@@ -262,6 +300,34 @@ impl Store {
 mod tests {
     use super::*;
     use crate::model::Domain;
+
+    #[test]
+    fn a_project_s_folder_stays_on_this_machine() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path());
+        store.init().unwrap();
+        let here = dir.path().to_string_lossy().into_owned();
+        let mut p: Project = serde_json::from_value(serde_json::json!({"id":"demo","title":"Demo","domain":"software","owner":"alina"})).unwrap();
+        p.local_path = Some(here.clone());
+        store.save(&p).unwrap();
+        assert!(!fs::read_to_string(store.file("demo")).unwrap().contains("localPath"), "the shared record carries no path");
+        assert_eq!(store.load("demo").unwrap().unwrap().local_path, Some(here.clone()));
+
+        // A record from before the change: its path is adopted when the folder exists here,
+        // dropped when it is someone else's, and leaves the shared file either way.
+        let old = |id: &str, path: &str| {
+            fs::create_dir_all(store.project_dir(id)).unwrap();
+            fs::write(store.file(id), serde_json::json!({"id":id,"title":id,"domain":"software","owner":"alina","localPath":path}).to_string()).unwrap();
+        };
+        old("mine", &here);
+        old("theirs", "/Users/someone-else/code/theirs");
+        let (all, _) = store.load_all().unwrap();
+        let path_of = |id: &str| all.iter().find(|p| p.id == id).unwrap().local_path.clone();
+        assert_eq!((path_of("mine"), path_of("theirs")), (Some(here), None));
+        assert!(!fs::read_to_string(store.file("theirs")).unwrap().contains("localPath"));
+        store.set_local_path("demo", None).unwrap();
+        assert_eq!(store.load("demo").unwrap().unwrap().local_path, None);
+    }
 
     #[test]
     fn roundtrip_and_sync_without_remote() {

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use crate::model::Project;
 use crate::repo::{contract_home, inspect, RepoInfo};
 
 #[derive(Debug, Clone, Serialize)]
@@ -61,6 +62,13 @@ pub fn scan(roots: &[PathBuf], known: &[String], excluded: &[String]) -> Vec<Can
     out
 }
 
+/// The found repo that is a project's folder on this machine: the one whose GitHub remote is
+/// the project's `repo`, else the one whose folder is named like the project.
+pub fn folder_for<'a>(project: &Project, candidates: &'a [Candidate]) -> Option<&'a Candidate> {
+    let same_repo = |c: &&Candidate| matches!((&c.info.slug, &project.repo), (Some(a), Some(b)) if a.eq_ignore_ascii_case(b));
+    candidates.iter().find(same_repo).or_else(|| candidates.iter().find(|c| slugify(&c.name) == project.id))
+}
+
 /// A project id from a folder name: lowercase, dashes, nothing else.
 pub fn slugify(name: &str) -> String {
     let mut s: String = name
@@ -97,5 +105,8 @@ mod tests {
         let found = scan(&[dir.path().to_path_buf()], &known, &excluded);
         let names: Vec<_> = found.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, ["a"]);
+        let project = |id: &str| serde_json::from_value::<Project>(serde_json::json!({"id":id,"title":id,"domain":"software","owner":"alina"})).unwrap();
+        assert_eq!(folder_for(&project("a"), &found).map(|c| c.name.as_str()), Some("a"), "matched by folder name");
+        assert!(folder_for(&project("zzz"), &found).is_none());
     }
 }

@@ -11,6 +11,7 @@ pub mod config;
 pub mod digest;
 pub mod discover;
 pub mod github;
+pub mod local_paths;
 pub mod merge;
 pub mod model;
 pub mod patch;

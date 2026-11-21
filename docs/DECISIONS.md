@@ -63,6 +63,18 @@ Spikes run on 2026-11-21, Claude Code 2.1.323:
 - Not yet checked by hand: Claude Code's full-screen interface inside the pane, `/compact` typed
   through the socket, and the macOS notification. crdash does the first two in a WebKit window.
 
+## 2026-11-21 — A project's folder is per machine
+
+`localPath` used to sit in the shared record, so one person's path reached everyone and no
+terminal could start on the other Mac. It now lives in `<data>/.local/paths.json`, which git
+ignores (`crates/core/src/local_paths.rs`); `Store` puts it on the project when loading and takes
+it off when saving, so the rest of the code still reads `project.local_path`. A record that still
+carries a path is cleaned on first load: kept for this machine when the folder exists here,
+dropped otherwise. What is shared is `repo`: on every load the window gives a project without a
+folder the found repo with that remote (or the same name), and writes `repo` into the record of a
+project that has a folder but no repo yet (`commands/link.rs`). Envelopes still accept
+`localPath`; it sets this machine's folder.
+
 ## 2026-11-21 — Summarize and Explain read the transcript, not the screen
 
 Long end-of-task messages get skipped, so each Claude session has two buttons that retell its

@@ -1,7 +1,7 @@
 # Plan: Outerwordy, next version
 
 Written 2026-11-21. Design reference: `docs/design-next.html` (open it in a browser; the same page
-is published at https://claude.ai/artifact/R2CHh4m5xFJBg5ZnNEBTTK). The prototype is the source of
+is published at https://claude.ai/artifact/RtGWBptiSGP4gGU9Rz9H2t). The prototype is the source of
 truth for layout, wording and colour; this file is the source of truth for order and scope.
 
 ## Goal

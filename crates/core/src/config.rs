@@ -25,6 +25,8 @@ pub struct Config {
     pub scan_roots: Vec<PathBuf>,
     /// Repo paths the user said to leave alone.
     pub excluded_paths: Vec<String>,
+    /// GitHub `owner/name` whose releases this copy updates from.
+    pub update_repo: String,
 }
 
 impl Default for Config {
@@ -33,13 +35,15 @@ impl Default for Config {
         Config {
             data_dir: home.join("outerwordy-data"),
             user: std::env::var("USER").unwrap_or_else(|_| "me".into()),
-            lang: "en".into(),
+            // Hebrew is the default for a new install; an existing config keeps its language.
+            lang: "he".into(),
             terminal: Terminal::default(),
             theme: "auto".into(),
             text_scale: 1.0,
             contrast: 60,
             scan_roots: vec![home.join("private-projects")],
             excluded_paths: vec![],
+            update_repo: crate::update::DEFAULT_REPO.into(),
         }
     }
 }

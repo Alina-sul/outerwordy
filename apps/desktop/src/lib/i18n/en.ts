@@ -147,6 +147,9 @@ export const en = {
   synced: "synced",
   error: "something went wrong",
   warnings: "{n} files skipped",
+  "update.get": "update to {v}",
+  "update.busy": "updating…",
+  "update.failed": "Update failed: {e}",
   "jump.placeholder": "jump to a project",
 } as const;
 

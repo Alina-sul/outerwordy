@@ -11,6 +11,7 @@ pub struct AppState {
 }
 
 pub fn run() {
+    ow_core::shell_path::adopt_login_path();
     let config = Config::load().unwrap_or_default();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())

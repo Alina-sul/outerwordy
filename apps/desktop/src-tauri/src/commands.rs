@@ -9,6 +9,7 @@ use ow_core::github::{self, GhUser};
 use ow_core::presence::{self, Presence};
 use ow_core::repo::{self, RepoInfo};
 use ow_core::sessions::running_claudes;
+use ow_core::update::{self, Update};
 use ow_core::{derive_stage, sigil, Cell, Config, Envelope, Plan, Preview, Project, Session, SessionScanner, Stage, StageInput, Store, SyncReport, NOW_WINDOW_DAYS};
 use serde::Serialize;
 use tauri::State;
@@ -329,6 +330,30 @@ fn review(state: State<AppState>) -> CmdResult<Vec<ReviewItem>> {
     Ok(items)
 }
 
+/// The version this build reports; the updater compares releases against it.
+#[tauri::command]
+fn app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_owned()
+}
+
+/// Looks on GitHub for a newer release. Runs off the main thread: `gh` can take a second.
+#[tauri::command(async)]
+fn update_check(state: State<AppState>) -> CmdResult<Option<Update>> {
+    update::check(&config(&state).update_repo, env!("CARGO_PKG_VERSION")).map_err(err)
+}
+
+/// Downloads the release, swaps this app's bundle and reopens it.
+#[tauri::command(async)]
+fn update_apply(app: tauri::AppHandle, state: State<AppState>, update: Update) -> CmdResult<()> {
+    let exe = std::env::current_exe().and_then(|e| e.canonicalize()).map_err(err)?;
+    let bundle = update::bundle_of(&exe).ok_or("updates install into the app in Applications, not a dev run")?;
+    let work = Config::path().with_file_name("update");
+    update::apply(&config(&state).update_repo, &update, &bundle, &work).map_err(err)?;
+    update::relaunch(&bundle);
+    app.exit(0);
+    Ok(())
+}
+
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![load_field, refresh_github, preview, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review]
+    tauri::generate_handler![load_field, refresh_github, preview, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review, app_version, update_check, update_apply]
 }

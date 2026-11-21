@@ -14,10 +14,12 @@ pub mod patch;
 pub mod presence;
 pub mod repo;
 pub mod sessions;
+pub mod shell_path;
 pub mod sigil;
 pub mod stage;
 pub mod store;
 pub mod terminal;
+pub mod update;
 
 pub use config::Config;
 pub use model::{Decision, Domain, Plan, Project, Resource, Touch};

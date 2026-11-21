@@ -134,6 +134,15 @@ export interface Config {
   contrast: number;
   scanRoots: string[];
   excludedPaths: string[];
+  updateRepo: string;
+}
+
+/** A newer release on GitHub than the running build. */
+export interface Update {
+  tag: string;
+  version: string;
+  notes: string;
+  url: string;
 }
 
 export interface Field {

@@ -14,6 +14,18 @@ plus the `ow` CLI, sharing one core crate. The data is a separate private git re
 | Format | `cd apps/desktop && pnpm format` |
 | Run the app | `cd apps/desktop && pnpm tauri dev` |
 | Build the .app and .dmg | `cd apps/desktop && pnpm tauri build` |
+| Publish a release | `scripts/release.sh <version> "notes"` from a clean commit that is already on main |
+
+## Releases and updates
+
+`scripts/release.sh` builds the `.app`, puts the `ow` CLI inside it, uploads
+`Outerwordy-macos-arm64.tar.gz` to a GitHub Release and tags `v<version>`. Installed copies check
+the latest release through `gh` (`crates/core/src/update.rs`) and show a green update button;
+clicking it swaps the bundle in place and reopens. `scripts/install-outerwordy.sh` is the one file
+to send someone: it accepts the repo invitations, installs the newest release, links `ow`, clones
+the data repo and runs `ow init`. Builds are ad-hoc signed, Apple Silicon only.
+
+No CI and no pull requests in this repo: commit to main and push (Alina's call, 2026-11-21).
 
 ## Structure
 

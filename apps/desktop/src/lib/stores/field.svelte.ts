@@ -11,6 +11,7 @@ import type {
   ReviewItem,
   Stage,
   SyncReport,
+  Update,
 } from "$lib/types";
 
 export type View = "field" | "open" | "review" | "paste" | "list" | "settings" | "discover";
@@ -33,6 +34,9 @@ class FieldStore {
   openId = $state<string | null>(null);
   review = $state<ReviewItem[]>([]);
   toast = $state<string | null>(null);
+  /** A newer release than this build, when GitHub has one. */
+  update = $state<Update | null>(null);
+  updating = $state(false);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** The people filter applied. */
@@ -198,6 +202,28 @@ class FieldStore {
       await this.load();
     } catch (e) {
       this.say(String(e));
+    }
+  }
+
+  /** Quiet on failure: no release access is not worth interrupting anyone for. */
+  async checkUpdate(): Promise<void> {
+    try {
+      this.update = await api.checkUpdate();
+    } catch {
+      this.update = null;
+    }
+  }
+
+  /** Installs the release found by `checkUpdate`; the app restarts itself when it is in place. */
+  async installUpdate(): Promise<void> {
+    if (!this.update || this.updating) return;
+    this.updating = true;
+    try {
+      await api.applyUpdate(this.update);
+    } catch (e) {
+      this.say(i18n.t("update.failed", { e: String(e) }));
+    } finally {
+      this.updating = false;
     }
   }
 

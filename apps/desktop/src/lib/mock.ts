@@ -15,6 +15,7 @@ import type {
   ProjectView,
   ReviewItem,
   SyncReport,
+  Update,
 } from "./types";
 
 const day = 86_400_000;
@@ -30,6 +31,7 @@ const config: Config = {
   contrast: 60,
   scanRoots: ["~/private-projects"],
   excludedPaths: [],
+  updateRepo: "Alina-sul/outerwordy",
 };
 
 const people: GhUser[] = [
@@ -351,3 +353,11 @@ export const applyText = async (text: string): Promise<ApplyResult> => {
   if (env.op === "archive") patch.archived = true;
   return { view: view(merge(id, patch, env.op === "replace")), sync: ok };
 };
+
+export const appVersion = async (): Promise<string> => "0.0.0-browser";
+/** `#update=1` in browser mode shows the update button, for looking at it. */
+export const checkUpdate = async (): Promise<Update | null> =>
+  location.hash.includes("update=1")
+    ? { tag: "v9.9.9", version: "9.9.9", notes: "Sample release notes.", url: "" }
+    : null;
+export const applyUpdate = async (): Promise<void> => {};

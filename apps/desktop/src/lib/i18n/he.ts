@@ -138,5 +138,8 @@ export const he: Record<Key, string> = {
   synced: "מסונכרן",
   error: "משהו השתבש",
   warnings: "{n} קבצים נדלגו",
+  "update.get": "לעדכן ל־{v}",
+  "update.busy": "מעדכן…",
+  "update.failed": "העדכון נכשל: {e}",
   "jump.placeholder": "קפיצה לפרויקט",
 };

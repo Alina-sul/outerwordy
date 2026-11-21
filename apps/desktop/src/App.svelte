@@ -46,11 +46,14 @@
     // Sessions change outside the app; a slow refresh keeps the live dots honest.
     const timer = setInterval(() => field.load(), 60_000);
     const github = setInterval(() => field.refreshGithub(), 10 * 60_000);
+    field.checkUpdate();
+    const updates = setInterval(() => field.checkUpdate(), 30 * 60_000);
     const onFocus = () => field.load();
     window.addEventListener("focus", onFocus);
     return () => {
       clearInterval(timer);
       clearInterval(github);
+      clearInterval(updates);
       window.removeEventListener("focus", onFocus);
     };
   });
@@ -103,6 +106,11 @@
   <header class="top" data-tauri-drag-region>
     <span class="pixel wm">OUTERWORDY</span>
     <span class="right">
+      {#if field.update}
+        <button class="update" disabled={field.updating} onclick={() => field.installUpdate()}>
+          {field.updating ? t("update.busy") : t("update.get", { v: field.update.version })}
+        </button>
+      {/if}
       {#if field.warnings.length}<span class="mono" title={field.warnings.join("\n")}
           >{t("warnings", { n: field.warnings.length })}</span
         >{/if}
@@ -197,6 +205,18 @@
   }
   .right button:hover {
     color: var(--fg2);
+  }
+  .right .update {
+    color: var(--on-accent);
+    background: var(--green);
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .right .update:hover {
+    color: var(--on-accent);
+    filter: brightness(1.1);
   }
   .people {
     display: inline-flex;

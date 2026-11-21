@@ -11,6 +11,7 @@ import type {
   Project,
   ReviewItem,
   SyncReport,
+  Update,
 } from "./types";
 
 export const SCHEMA = "outerwordy/v1";
@@ -38,6 +39,11 @@ export const addCandidate = (path: string) =>
 export const excludePath = (path: string) =>
   native ? invoke<Config>("exclude_path", { path }) : mock.excludePath(path);
 export const reveal = (path: string) => (native ? invoke<void>("reveal", { path }) : mock.reveal());
+export const appVersion = () => (native ? invoke<string>("app_version") : mock.appVersion());
+export const checkUpdate = () =>
+  native ? invoke<Update | null>("update_check") : mock.checkUpdate();
+export const applyUpdate = (update: Update) =>
+  native ? invoke<void>("update_apply", { update }) : mock.applyUpdate();
 
 /** Every edit the window makes goes through the same envelope as a ChatGPT paste. */
 export function envelope(id: string, patch: Patch, op: Op = "upsert"): string {

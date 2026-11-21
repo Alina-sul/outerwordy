@@ -20,6 +20,7 @@ pub mod shell_path;
 pub mod sigil;
 pub mod stage;
 pub mod store;
+pub mod suggest;
 pub mod terminal;
 pub mod update;
 pub mod write;

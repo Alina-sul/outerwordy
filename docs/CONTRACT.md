@@ -35,6 +35,36 @@ One envelope for ChatGPT, Claude and the `ow` CLI. Paste it in the app (⌘V) or
 - An unknown `id` creates a project only when `title` and `domain` are present.
 - `id` is a lowercase slug and seeds the creature, so renaming `title` never changes the picture.
 
+## Moves and notes
+
+`project.moves` and `project.notes` ride in the same envelope but are never stored inside
+`project.json`: each move is `projects/<id>/moves/<moveId>.json`, each note
+`projects/<id>/notes/<noteId>.md`.
+
+```json
+{
+  "schema": "outerwordy/v1",
+  "op": "upsert",
+  "project": {
+    "id": "dorcula",
+    "moves": [
+      { "text": "Watch the drag-soldering video", "size": "S", "kind": "own", "before": "mabc1" },
+      { "id": "mabc1", "state": "done" }
+    ],
+    "notes": [{ "kind": "idea", "title": "Per-voice swing amount" }]
+  }
+}
+```
+
+- A move with a known `id` is changed; without one it is added and needs `text`.
+- `state`: `todo`, `doing`, `back` (started, come back to it), `done`. The app stamps who and when.
+- `size`: `S`, `M`, `L` (10, 25, 50 XP). `kind`: `claude`, `own` (a person does it), `answer`.
+- `before: <moveId>` places the move ahead of another; without it a new move goes last.
+- `dropped: true` removes a move or a note from every list. The file stays.
+- A note has `kind` (`idea`, `link`, `doc`), `title`, and optionally `url` and `body`.
+- Starting or finishing a move sets the project's `workedAt`, which is what keeps it in Now.
+- From the terminal: `ow moves <id>`, `ow move add|start|done|back|todo|drop`, `ow note`.
+
 ## Instructions to give ChatGPT
 
 ```

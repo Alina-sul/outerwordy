@@ -10,16 +10,25 @@ use ow_core::presence::{self, Presence};
 use ow_core::repo::{self, RepoInfo};
 use ow_core::sessions::running_claudes;
 use ow_core::update::{self, Update};
-use ow_core::{derive_stage, sigil, Cell, Config, Envelope, Plan, Preview, Project, Session, SessionScanner, Stage, StageInput, Store, SyncReport, NOW_WINDOW_DAYS};
+use ow_core::write;
+use ow_core::{derive_stage, sigil, Cell, Config, Envelope, Move, MoveState, Note, Plan, Preview, Project, Session, SessionScanner, Stage, StageInput, Store, SyncReport, NOW_WINDOW_DAYS};
 use serde::Serialize;
 use tauri::State;
 
 use crate::AppState;
 
-type CmdResult<T> = Result<T, String>;
+mod today;
 
-fn err<E: std::fmt::Display>(e: E) -> String {
+pub(crate) type CmdResult<T> = Result<T, String>;
+
+pub(crate) fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
+}
+
+/// The name written on everything this Mac does: the GitHub login when known, else the config's.
+/// It has to be the same string everywhere, or a person's moves would not add up to their XP.
+pub(crate) fn my_login(cfg: &Config) -> String {
+    Cache::load().get_stale::<GhUser>("me").map(|u| u.login).unwrap_or_else(|| cfg.user.clone())
 }
 
 #[derive(Serialize)]
@@ -38,6 +47,12 @@ pub struct ProjectView {
     pub plan_source: Option<String>,
     /// Other people with a running session on this project right now.
     pub live_others: Vec<String>,
+    /// The project's moves in list order, without removed ones.
+    pub moves: Vec<Move>,
+    /// The notebook, newest first, without removed entries.
+    pub notes: Vec<Note>,
+    /// What to do next: the move in hand, else the first open one, else the record's `next`.
+    pub next: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -51,6 +66,7 @@ pub struct Field {
     pub people: Vec<GhUser>,
     pub candidates: Vec<Candidate>,
     pub presence: Vec<Presence>,
+    pub today: today::Today,
 }
 
 #[derive(Serialize)]
@@ -70,7 +86,7 @@ pub struct ReviewItem {
     pub days: i64,
 }
 
-fn config(state: &State<AppState>) -> Config {
+pub(crate) fn config(state: &State<AppState>) -> Config {
     state.config.lock().map(|c| c.clone()).unwrap_or_default()
 }
 
@@ -83,6 +99,7 @@ fn slug_of(p: &Project, repo: Option<&RepoInfo>) -> Option<String> {
 }
 
 struct Ctx<'a> {
+    store: &'a Store,
     scanner: &'a SessionScanner,
     running: &'a [ow_core::sessions::RunningClaude],
     cache: &'a Cache,
@@ -105,13 +122,21 @@ fn view(p: Project, ctx: &Ctx) -> ProjectView {
         if let Some(g) = gh_plan { plan.open_prs = g.open_prs; plan.merged_prs = g.merged_prs; }
         plan
     };
-    let (plan, plan_source) = match (gh_plan, plan_md, p.plan) {
-        (Some(g), _, _) if g.total > 0 => (Some(g), Some("github".to_owned())),
-        (_, Some(m), _) => (Some(with_prs(m)), Some("plan.md".to_owned())),
-        (_, None, Some(r)) => (Some(with_prs(r)), Some("record".to_owned())),
-        (Some(g), None, None) => (Some(g), Some("github".to_owned())),
-        _ => (None, None),
+    let moves: Vec<Move> = ctx.store.load_moves(&p.id).into_iter().filter(|m| !m.dropped).collect();
+    let notes: Vec<Note> = ctx.store.load_notes(&p.id).into_iter().filter(|n| !n.dropped).collect();
+    let moves_plan = (!moves.is_empty()).then(|| Plan { done: moves.iter().filter(|m| m.state == MoveState::Done).count() as u32, total: moves.len() as u32, ..Plan::default() });
+    // GitHub wins when it has issues, then PLAN.md checkboxes, then the project's own moves, then
+    // what the record says. PR counts from GitHub ride along whichever source wins.
+    let (plan, plan_source) = match (gh_plan.filter(|g| g.total > 0), plan_md, moves_plan, p.plan) {
+        (Some(g), ..) => (Some(g), Some("github")),
+        (None, Some(m), ..) => (Some(with_prs(m)), Some("plan.md")),
+        (None, None, Some(m), _) => (Some(with_prs(m)), Some("moves")),
+        (None, None, None, Some(r)) => (Some(with_prs(r)), Some("record")),
+        (None, None, None, None) => (gh_plan, gh_plan.map(|_| "github")),
     };
+    let plan_source = plan_source.map(str::to_owned);
+    let in_hand = moves.iter().find(|m| m.state == MoveState::Doing).or_else(|| moves.iter().find(|m| m.open()));
+    let next = in_hand.map(|m| m.text.clone()).or_else(|| p.next.clone());
     let live_others = ctx
         .presence
         .iter()
@@ -129,6 +154,9 @@ fn view(p: Project, ctx: &Ctx) -> ProjectView {
         plan,
         plan_source,
         live_others,
+        moves,
+        notes,
+        next,
         project: p,
     }
 }
@@ -148,7 +176,7 @@ fn load_field(state: State<AppState>) -> CmdResult<Field> {
         u
     });
     let presence_all = presence::read_all(store.root());
-    let ctx = Ctx { scanner: &scanner, running: &running, cache: &cache, presence: &presence_all, me: me.as_ref().map(|m| m.login.as_str()) };
+    let ctx = Ctx { store: &store, scanner: &scanner, running: &running, cache: &cache, presence: &presence_all, me: me.as_ref().map(|m| m.login.as_str()) };
     let views: Vec<ProjectView> = projects.into_iter().filter(|p| !p.archived).map(|p| view(p, &ctx)).collect();
 
     // Everyone named on any project, with avatars when GitHub knows them.
@@ -171,13 +199,18 @@ fn load_field(state: State<AppState>) -> CmdResult<Field> {
 
     // My presence: the project with a live session, if any. Written only when it changes.
     let login = me.as_ref().map(|m| m.login.clone()).unwrap_or_else(|| cfg.user.clone());
-    let live_project = views.iter().find(|v| v.live).map(|v| v.project.id.clone());
+    // A move in my hands says where I am better than a running session does.
+    let mine_doing = views.iter().find_map(|v| v.moves.iter().find(|m| m.state == MoveState::Doing && m.by.as_deref() == Some(login.as_str())).map(|m| (v.project.id.clone(), m.text.clone())));
+    let live_project = mine_doing.as_ref().map(|(id, _)| id.clone()).or_else(|| views.iter().find(|v| v.live).map(|v| v.project.id.clone()));
     let machine = std::env::var("HOSTNAME").ok().or_else(|| hostname()).unwrap_or_default();
-    if presence::write(store.root(), &Presence { login: login.clone(), at: Utc::now(), project: live_project, machine }) {
-        store.sync("presence");
+    if presence::write(store.root(), &Presence { login: login.clone(), at: Utc::now(), project: live_project, machine, doing: mine_doing.map(|(_, text)| text) }) {
+        state.sync.request("presence");
     }
     cache.save();
+    let logins: Vec<String> = people.iter().map(|u| u.login.clone()).collect();
+    let today = today::build(&store, &views, &login, &logins, &presence_all);
     Ok(Field {
+        today,
         projects: views,
         warnings,
         has_remote: store.has_remote(),
@@ -222,8 +255,7 @@ fn refresh_github(state: State<AppState>) -> CmdResult<HashMap<String, Plan>> {
 fn preview(state: State<AppState>, text: String) -> CmdResult<Preview> {
     let cfg = config(&state);
     let env = Envelope::parse(&text).map_err(err)?;
-    let existing = store(&state).load(&env.id().map_err(err)?).map_err(err)?;
-    ow_core::preview_envelope(existing.as_ref(), &env, &cfg.user, "app").map_err(err)
+    Ok(write::plan_write(&store(&state), &env, &my_login(&cfg), "app").map_err(err)?.preview)
 }
 
 /// Applies an envelope and syncs. The window builds envelopes for its own edits too (pin,
@@ -233,17 +265,15 @@ fn apply(state: State<AppState>, text: String, via: Option<String>) -> CmdResult
     let cfg = config(&state);
     let store = store(&state);
     let env = Envelope::parse(&text).map_err(err)?;
-    let id = env.id().map_err(err)?;
-    let existing = store.load(&id).map_err(err)?;
-    let pv = ow_core::preview_envelope(existing.as_ref(), &env, &cfg.user, via.as_deref().unwrap_or("app")).map_err(err)?;
-    store.save(&pv.project).map_err(err)?;
-    let fields = pv.changes.iter().map(|c| c.field.as_str()).collect::<Vec<_>>().join(", ");
-    let sync = store.sync(&format!("{id}: {}", if fields.is_empty() { "touched".into() } else { fields }));
+    let outcome = write::plan_write(&store, &env, &my_login(&cfg), via.as_deref().unwrap_or("app")).map_err(err)?;
+    write::commit(&store, &outcome).map_err(err)?;
+    // The write is on disk; git catches up in the background so the click returns at once.
+    state.sync.request(write::describe(&outcome));
     let scanner = SessionScanner::default();
     let cache = Cache::load();
     let presence_all = presence::read_all(store.root());
-    let ctx = Ctx { scanner: &scanner, running: &running_claudes(), cache: &cache, presence: &presence_all, me: None };
-    Ok(ApplyResult { view: view(pv.project, &ctx), sync })
+    let ctx = Ctx { store: &store, scanner: &scanner, running: &running_claudes(), cache: &cache, presence: &presence_all, me: None };
+    Ok(ApplyResult { view: view(outcome.preview.project, &ctx), sync: SyncReport::default() })
 }
 
 /// Creates a project from a discovered repo, filled from what the repo says about itself.
@@ -355,5 +385,5 @@ fn update_apply(app: tauri::AppHandle, state: State<AppState>, update: Update) -
 }
 
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![load_field, refresh_github, preview, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review, app_version, update_check, update_apply]
+    tauri::generate_handler![load_field, refresh_github, preview, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review, app_version, update_check, update_apply, today::plan_day, today::set_run, today::clear_day]
 }

@@ -5,7 +5,7 @@ use std::io::Read;
 use anyhow::{anyhow, bail, Context, Result};
 use chrono::Utc;
 use ow_core::{derive_stage, sigil, Config, Envelope, Project, SessionScanner, Stage, StageInput, Store};
-use ow_core::{discover, github, repo};
+use ow_core::{discover, github, repo, write};
 
 const HELP: &str = "ow — outerwordy from the terminal
 
@@ -13,6 +13,10 @@ const HELP: &str = "ow — outerwordy from the terminal
   ow list [--stage now|blocked|ideas|shelf] [--json]   projects by stage
   ow show <id>                                         one project, with its creature
   ow paste [FILE] [--dry-run]                          apply an outerwordy/v1 block (stdin if no file)
+  ow moves <id>                                        a project's moves, with their ids
+  ow move add <id> <text> [--size S|M|L] [--own]       add a move (--own: done by a person, not Claude)
+  ow move start|done|back|todo|drop <id> <moveId>      change a move's state
+  ow note <id> idea|link|doc <title> [--url URL]       save something in the project's notebook
   ow touch <id> [--next TEXT]                          mark work happening now
   ow wait <id> <on what>                               block on something outside the code
   ow unwait <id>                                       clear the block
@@ -87,6 +91,9 @@ fn run() -> Result<()> {
         "list" => list(&args, &store),
         "show" => show(args.pos(1)?, &store),
         "paste" => paste(&args, &store, &config),
+        "moves" => moves_cmd(args.pos(1)?, &store),
+        "move" => move_cmd(&args, &store, &config),
+        "note" => note_cmd(&args, &store, &config),
         "touch" => edit(args.pos(1)?, &store, &config, "touch", |p| {
             p.worked_at = Some(Utc::now());
             p.waiting_on = None;
@@ -297,20 +304,68 @@ fn paste(args: &Args, store: &Store, config: &Config) -> Result<()> {
             s
         }
     };
-    let env = Envelope::parse(&text)?;
-    let existing = store.load(&env.id()?)?;
-    let preview = ow_core::preview_envelope(existing.as_ref(), &env, &config.user, "cli")?;
+    apply_text(&text, store, config, args.has("dry-run"))
+}
+
+/// The one write path, from the terminal: print what changes, write it, sync.
+fn apply_text(text: &str, store: &Store, config: &Config, dry_run: bool) -> Result<()> {
+    let env = Envelope::parse(text)?;
+    let outcome = write::plan_write(store, &env, &config.user, "cli")?;
+    let preview = &outcome.preview;
     println!("{} {}", if preview.creates { "create" } else { "update" }, preview.id);
     for c in &preview.changes {
         println!("  {:<12} {} → {}", c.field, c.before.clone().unwrap_or_else(|| "—".into()), c.after.clone().unwrap_or_else(|| "—".into()));
     }
-    if args.has("dry-run") {
+    if dry_run {
         return Ok(());
     }
-    store.save(&preview.project)?;
-    let summary = preview.changes.iter().map(|c| c.field.clone()).collect::<Vec<_>>().join(", ");
-    report(store.sync(&format!("{}: {}", preview.id, if summary.is_empty() { "created".into() } else { summary })));
+    write::commit(store, &outcome)?;
+    report(store.sync(&write::describe(&outcome)));
     Ok(())
+}
+
+fn envelope(project: &str, key: &str, item: serde_json::Value) -> String {
+    serde_json::json!({ "schema": ow_core::SCHEMA, "op": "upsert", "project": { "id": project, key: [item] } }).to_string()
+}
+
+/// `ow moves <project>`: the list, with ids to use in the other move commands.
+fn moves_cmd(project: &str, store: &Store) -> Result<()> {
+    for m in store.load_moves(project).iter().filter(|m| !m.dropped) {
+        let state = serde_json::to_value(m.state)?.as_str().unwrap_or_default().to_owned();
+        println!("{:<12} {:<6} {:?}  {}{}", m.id, state, m.size, m.text, m.by.as_ref().map(|b| format!("  ({b})")).unwrap_or_default());
+    }
+    Ok(())
+}
+
+/// `ow move add <project> <text>` or `ow move start|done|back|todo|drop <project> <moveId>`.
+fn move_cmd(args: &Args, store: &Store, config: &Config) -> Result<()> {
+    let (verb, project) = (args.pos(1)?, args.pos(2)?);
+    let item = match verb {
+        "add" => {
+            let mut item = serde_json::json!({ "text": args.positional[3..].join(" "), "kind": if args.has("own") { "own" } else { "claude" } });
+            if let Some(size) = args.flag("size") {
+                item["size"] = size.to_uppercase().into();
+            }
+            item
+        }
+        "start" => serde_json::json!({ "id": args.pos(3)?, "state": "doing" }),
+        "done" => serde_json::json!({ "id": args.pos(3)?, "state": "done" }),
+        "back" => serde_json::json!({ "id": args.pos(3)?, "state": "back" }),
+        "todo" => serde_json::json!({ "id": args.pos(3)?, "state": "todo" }),
+        "drop" => serde_json::json!({ "id": args.pos(3)?, "dropped": true }),
+        other => bail!("unknown move command `{other}`: use add, start, done, back, todo or drop"),
+    };
+    apply_text(&envelope(project, "moves", item), store, config, false)
+}
+
+/// `ow note <project> <idea|link|doc> <title> [--url URL]`.
+fn note_cmd(args: &Args, store: &Store, config: &Config) -> Result<()> {
+    let (project, kind) = (args.pos(1)?, args.pos(2)?);
+    let mut item = serde_json::json!({ "kind": kind, "title": args.positional[3..].join(" ") });
+    if let Some(url) = args.flag("url") {
+        item["url"] = url.into();
+    }
+    apply_text(&envelope(project, "notes", item), store, config, false)
 }
 
 fn edit(id: &str, store: &Store, config: &Config, verb: &str, f: impl FnOnce(&mut Project)) -> Result<()> {

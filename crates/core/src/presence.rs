@@ -15,6 +15,9 @@ pub struct Presence {
     /// The project with a running Claude session, if any.
     pub project: Option<String>,
     pub machine: String,
+    /// The move this person has in progress, as text, so the other can see it without a lookup.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doing: Option<String>,
 }
 
 /// Minutes between heartbeat rewrites when nothing changed, to keep the repo history quiet.
@@ -28,7 +31,7 @@ fn file(root: &Path, login: &str) -> std::path::PathBuf {
 pub fn write(root: &Path, p: &Presence) -> bool {
     let path = file(root, &p.login);
     if let Some(prev) = fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str::<Presence>(&t).ok()) {
-        if prev.project == p.project && p.at - prev.at < Duration::minutes(HEARTBEAT_MINUTES) {
+        if prev.project == p.project && prev.doing == p.doing && p.at - prev.at < Duration::minutes(HEARTBEAT_MINUTES) {
             return false;
         }
     }
@@ -61,7 +64,7 @@ mod tests {
     #[test]
     fn writes_only_on_change_or_heartbeat() {
         let dir = tempfile::tempdir().unwrap();
-        let mut p = Presence { login: "a".into(), at: Utc::now(), project: Some("x".into()), machine: "m".into() };
+        let mut p = Presence { login: "a".into(), at: Utc::now(), project: Some("x".into()), machine: "m".into(), doing: None };
         assert!(write(dir.path(), &p));
         assert!(!write(dir.path(), &p), "same state, too soon");
         p.project = None;

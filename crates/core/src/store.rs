@@ -21,6 +21,8 @@ pub struct SyncReport {
     pub pulled: bool,
     pub committed: Option<String>,
     pub pushed: bool,
+    /// The pull brought in someone else's changes, so what is on screen may be stale.
+    pub changed: bool,
     pub warnings: Vec<String>,
 }
 
@@ -233,9 +235,13 @@ impl Store {
             }
         }
         if remote {
+            let upstream_before = self.git(&["rev-parse", "@{u}"]).ok();
             let pulled = self.git(&["pull", "--rebase", "-q"]).or_else(|e| if self.rebasing() { self.finish_rebase() } else { Err(e) }.map(|_| String::new()));
             match pulled {
-                Ok(_) => r.pulled = true,
+                Ok(_) => {
+                    r.pulled = true;
+                    r.changed = self.git(&["rev-parse", "@{u}"]).ok() != upstream_before;
+                }
                 Err(e) => {
                     let _ = self.git(&["rebase", "--abort"]);
                     r.warnings.push(e.to_string());

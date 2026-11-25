@@ -1,5 +1,5 @@
 import * as api from "$lib/terminal/api";
-import { COMPACT_COMMAND, KEY_ENTER } from "$lib/terminal/constants";
+import { COMPACT_COMMAND, FRESH_PROMPT, KEY_ENTER } from "$lib/terminal/constants";
 import { activityOf, needLine } from "$lib/terminal/describe";
 import { t } from "$lib/i18n/index.svelte";
 import type { StartOptions, Term, TermKind } from "$lib/terminal/types";
@@ -19,6 +19,14 @@ class TermStore {
   private handed = $state<Record<string, string>>({});
   /** Sessions seen ending a turn since they last started working. */
   private turnEnded = $state<Record<string, boolean>>({});
+  /** Sessions whose finished turn the person has not looked at yet. */
+  private unseen = $state<Record<string, boolean>>({});
+  /** The session the Sessions screen shows, when one was picked. */
+  current = $state<string | null>(null);
+  /** The session whose terminal is on screen, set by the screen that shows it. */
+  onScreen = $state<string | null>(null);
+  /** Told about every fresh list before it replaces the old one; the alerts listen here. */
+  onChange: ((before: Term[], after: Term[]) => void) | null = null;
   private stop: (() => void) | null = null;
 
   /** Loads the list and keeps it current. Safe to call again; it listens only once. */
@@ -34,6 +42,7 @@ class TermStore {
   private receive(terms: Term[]): void {
     const already = new Set(this.needing.map((t) => t.id));
     for (const term of terms) this.noteTurn(this.byId(term.id), term);
+    this.onChange?.(this.list, terms);
     this.list = terms;
     if (document.hasFocus()) return;
     for (const term of this.needing) {
@@ -64,9 +73,55 @@ class TermStore {
   /** Remembers a turn that ended while this window watched: working or waiting, then idle. */
   private noteTurn(before: Term | null, after: Term): void {
     const now = activityOf(after);
-    if (now === "running") this.turnEnded[after.id] = false;
-    else if (now === "idle" && before && activityOf(before) !== "idle")
+    if (now === "running") {
+      this.turnEnded[after.id] = false;
+      this.unseen[after.id] = false;
+    } else if (now === "idle" && before && activityOf(before) !== "idle") {
       this.turnEnded[after.id] = true;
+      // A turn that ends on the session being watched has been seen already.
+      this.unseen[after.id] = !this.watching(after.id);
+    }
+  }
+
+  /** Whether the person is looking at this session right now. */
+  watching(id: string): boolean {
+    return document.hasFocus() && this.onScreen === id;
+  }
+
+  /** Claude finished a turn here and the person has not looked yet: ready to try. */
+  ready(term: Term): boolean {
+    return activityOf(term) === "idle" && this.unseen[term.id] === true;
+  }
+
+  /** Sessions with a finished turn nobody has looked at. */
+  get readyList(): Term[] {
+    return this.list.filter((t) => this.ready(t));
+  }
+
+  /** Puts a session on the Sessions screen and counts its finished turn as seen. */
+  focus(id: string): void {
+    this.current = id;
+    this.unseen[id] = false;
+  }
+
+  /** The session after the current one that is waiting for the person, for the "next" key. */
+  nextWaiting(): Term | null {
+    const waiting = [...this.needing, ...this.readyList];
+    const at = waiting.findIndex((t) => t.id === this.current);
+    return waiting[(at + 1) % Math.max(1, waiting.length)] ?? null;
+  }
+
+  /**
+   * Continues a session's work in a new one that inherits its notes. The old session is left
+   * as it is, so nothing is lost if the new one goes wrong.
+   */
+  async fresh(term: Term): Promise<Term | null> {
+    const next = await this.start(term.project, "claude", {
+      prompt: FRESH_PROMPT,
+      notesFrom: term.id,
+    });
+    if (next) this.focus(next.id);
+    return next;
   }
 
   /** The live session a move was handed to, when there is one. */
@@ -147,6 +202,7 @@ class TermStore {
     await this.attempt(async () => {
       await api.termEnd(id);
       this.list = this.list.filter((t) => t.id !== id);
+      if (this.current === id) this.current = null;
     });
   }
 

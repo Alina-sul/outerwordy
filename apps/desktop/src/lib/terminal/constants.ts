@@ -1,29 +1,30 @@
 import type { DigestKind } from "./types";
 
-/** Context sizes, in tokens, at which the number changes colour and Compact becomes prominent. */
-export const CONTEXT_WARN = 110_000;
-export const CONTEXT_HOT = 180_000;
-/** The size the ten-cell context bar treats as full. */
-export const CONTEXT_FULL = 200_000;
-export const CONTEXT_CELLS = 10;
+/**
+ * Memory sizes, in tokens. From CONTEXT_WARN a paused session is worth compacting; from
+ * CONTEXT_HOT it is better continued in a fresh one. The bands come from the workflow study
+ * (243 of 601 sessions passed 150k, 77 passed 300k) and are starting values.
+ */
+export const CONTEXT_WARN = 150_000;
+export const CONTEXT_HOT = 300_000;
+/** The size the eight-cell memory bar treats as full. */
+export const CONTEXT_FULL = 360_000;
+export const CONTEXT_CELLS = 8;
 
 /** Keys a button sends to a terminal. */
 export const KEY_ENTER = "\r";
 export const KEY_ESCAPE = "\x1b";
 
-/** What the Compact button types. */
-export const COMPACT_COMMAND = `/compact${KEY_ENTER}`;
+/** What the Compact button types. The notes file is what must survive it. */
+export const COMPACT_COMMAND = `/compact Keep everything that is in the session notes file: the goal, the plan, the decisions and what is still open.${KEY_ENTER}`;
 
-/**
- * The buttons under a Claude terminal. Each types its text into the session; the label comes
- * from the i18n key, the text stays as written because it is what Claude reads.
- */
-export const QUICK_ACTIONS = [
-  { key: "term.action.stand", text: "Where do we stand?" },
-  { key: "term.action.next", text: "/next-task" },
-  { key: "term.action.checks", text: "Run the project's checks and tell me what failed." },
-  { key: "term.action.commit", text: "Commit this work with a message that says why, and push." },
-] as const;
+/** The first message of a fresh start. Its notes were inherited from the session it replaces. */
+export const FRESH_PROMPT =
+  "This session continues earlier work. Read the session notes file first, then carry on with the next open step of the plan. Tell me in two short lines where things stand before you start.";
+
+/** What the third reading button types: it makes Claude restate its ask as choices. */
+export const NEED_PROMPT =
+  "What exactly do you need from me right now? Say it in one short sentence and give me numbered options to pick from.";
 
 /** The colour token of each retelling, on its button and on its card. */
 export const DIGEST_COLOR: Record<DigestKind, string> = { summarize: "cyan", explain: "pink" };

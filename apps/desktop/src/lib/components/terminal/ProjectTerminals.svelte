@@ -4,8 +4,7 @@
   import { field } from "$lib/stores/field.svelte";
   import { terms } from "$lib/stores/terms.svelte";
   import { tabName } from "$lib/terminal/describe";
-  import type { TermKind } from "$lib/terminal/types";
-  import ContextMeter from "./ContextMeter.svelte";
+  import MemoryMeter from "./MemoryMeter.svelte";
   import StatePill from "./StatePill.svelte";
   import TermPane from "./TermPane.svelte";
 
@@ -17,8 +16,8 @@
   const list = $derived(terms.forProject(p.id));
   const shown = $derived(terms.shown(p.id));
 
-  async function open(kind: TermKind) {
-    if (!(await terms.open(p.id, kind)) && terms.error) field.say(terms.error);
+  async function open() {
+    if (!(await terms.open(p.id, "claude")) && terms.error) field.say(terms.error);
   }
 </script>
 
@@ -29,8 +28,7 @@
     <span class="pixel">{t("term.none")}</span>
     <p>{t("term.none.sub")}</p>
     <div class="row">
-      <button class="btn vio" onclick={() => open("claude")}>{t("session.start")}</button>
-      <button class="btn ghost" onclick={() => open("shell")}>{t("term.start.shell")}</button>
+      <button class="btn vio" onclick={open}>{t("session.start")}</button>
     </div>
   </div>
 {:else}
@@ -47,15 +45,10 @@
           <StatePill {term} dotOnly /><bdi dir="ltr">{tabName(term, list)}</bdi>
         </button>
       {/each}
-      <button class="tab add" aria-label={t("term.new.claude")} onclick={() => open("claude")}
-        >+ claude</button
-      >
-      <button class="tab add" aria-label={t("term.new.shell")} onclick={() => open("shell")}
-        >+ shell</button
-      >
+      <button class="tab add" aria-label={t("term.new.claude")} onclick={open}>+ claude</button>
       <span class="meter">
         <StatePill term={shown} />
-        <ContextMeter term={shown} />
+        <MemoryMeter term={shown} />
         <button class="btn quiet sm" onclick={() => terms.end(shown.id)}>{t("term.end")}</button>
       </span>
     </div>
@@ -115,8 +108,5 @@
   }
   .start p {
     color: var(--tdim);
-  }
-  .start .ghost {
-    color: var(--tfg);
   }
 </style>

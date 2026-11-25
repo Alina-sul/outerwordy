@@ -4,13 +4,15 @@
   import * as api from "$lib/terminal/api";
   import type { DigestKind, Term } from "$lib/terminal/types";
   import DigestCard from "./DigestCard.svelte";
-  import QuickActions from "./QuickActions.svelte";
+  import ReadActions from "./ReadActions.svelte";
   import Terminal from "./Terminal.svelte";
 
   interface Props {
     term: Term;
+    /** Take all the height the parent gives, instead of a fixed share of the window. */
+    fill?: boolean;
   }
-  let { term }: Props = $props();
+  let { term, fill = false }: Props = $props();
 
   /** Why the terminal is covered: its program ended, or it could not be reached. */
   let stopped = $state<{ code: number } | { error: string } | null>(null);
@@ -43,7 +45,7 @@
   }
 </script>
 
-<div class="pane">
+<div class="pane" class:fill>
   {#key round}
     <Terminal
       id={term.id}
@@ -67,12 +69,17 @@
     <DigestCard {...digest} onswitch={retell} onclose={closeDigest} />
   {/if}
 </div>
-{#if !stopped}<QuickActions {term} ondigest={retell} />{/if}
+{#if !stopped}<ReadActions {term} ondigest={retell} />{/if}
 
 <style>
   .pane {
     position: relative;
     block-size: clamp(300px, 54vh, 680px);
+  }
+  .pane.fill {
+    flex: 1;
+    block-size: auto;
+    min-block-size: 220px;
   }
   .over {
     position: absolute;

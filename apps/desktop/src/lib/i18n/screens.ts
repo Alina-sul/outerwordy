@@ -6,6 +6,7 @@ export const SCREEN_LABEL: Record<Screen, Key> = {
   today: "nav.today",
   field: "nav.field",
   sessions: "nav.sessions",
+  coach: "nav.coach",
   hatchery: "nav.hatchery",
   review: "review",
   discover: "discover",

@@ -1,25 +1,29 @@
 import { HISTORY_LIMIT, RECENT_LIMIT } from "$lib/constants";
 
-/** The screens the rail reaches, in rail order. */
+/** Every screen: the four in the top bar first, then the ones behind the More menu. */
 export const SCREENS = [
-  "today",
-  "field",
   "sessions",
+  "field",
+  "coach",
   "hatchery",
+  "today",
   "review",
   "discover",
   "list",
   "settings",
 ] as const;
 export type Screen = (typeof SCREENS)[number];
-/** The screens ⌘1, ⌘2, ⌘3… open, in that order. */
-export const NUMBERED_SCREENS: Screen[] = ["today", "field", "sessions", "hatchery"];
+/** The screens in the top bar, which ⌘1, ⌘2, ⌘3… open in that order. Sessions is home. */
+export const NUMBERED_SCREENS: Screen[] = ["sessions", "field", "coach", "hatchery"];
+/** The screens behind the More menu, in menu order. */
+export const MORE_SCREENS: Screen[] = ["today", "review", "discover", "list", "settings"];
+export const HOME: Screen = "sessions";
 
 export const PROJECT_TABS = ["moves", "session", "details"] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 export const SHEET_TABS = ["overview", "moves", "notebook"] as const;
 export type SheetTab = (typeof SHEET_TABS)[number];
-export type Overlay = "paste" | "jump";
+export type Overlay = "paste" | "jump" | "new";
 
 /** Somewhere the window has been: a screen, or one project's page. */
 export type Place = { screen: Screen } | { screen: "project"; id: string };
@@ -30,7 +34,7 @@ const same = (a: Place, b: Place): boolean =>
 /** Where the window is and how it got there. Knows ids only; the data lives in the field store. */
 class NavStore {
   /** Places visited, oldest first; `cursor` points at the one on screen. */
-  private history = $state<Place[]>([{ screen: "today" }]);
+  private history = $state<Place[]>([{ screen: HOME }]);
   private cursor = $state(0);
   /** Project ids, most recently opened first. */
   recent = $state<string[]>([]);
@@ -44,7 +48,7 @@ class NavStore {
 
   /** The place on screen. */
   get place(): Place {
-    return this.history[this.cursor] ?? { screen: "today" };
+    return this.history[this.cursor] ?? { screen: HOME };
   }
 
   /** The id of the project whose page is on screen, if one is. */
@@ -65,7 +69,7 @@ class NavStore {
       const place = this.history[i];
       if (place && place.screen !== "project") return place.screen;
     }
-    return "today";
+    return HOME;
   }
 
   /** Shows a rail screen. Going anywhere returns Today to my own day. */
@@ -135,7 +139,7 @@ class NavStore {
     const here = this.place;
     this.recent = this.recent.filter((x) => x !== id);
     const kept = this.history.filter((p) => p.screen !== "project" || p.id !== id);
-    this.history = kept.length ? kept : [{ screen: "today" }];
+    this.history = kept.length ? kept : [{ screen: HOME }];
     const at = this.history.findIndex((p) => same(p, here));
     this.cursor = at >= 0 ? at : this.history.length - 1;
     if (this.sheet?.id === id) this.sheet = null;

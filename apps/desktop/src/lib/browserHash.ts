@@ -3,7 +3,7 @@ import { field } from "$lib/stores/field.svelte";
 import { nav, PROJECT_TABS, SCREENS, SHEET_TABS } from "$lib/stores/nav.svelte";
 import type { Lang, Theme } from "$lib/types";
 
-const LANGS: readonly Lang[] = ["en", "he"];
+const LANGS: readonly Lang[] = ["en"];
 const THEMES: readonly Theme[] = ["auto", "dark", "light"];
 
 /** The value when it is one of the allowed ones, so nothing unchecked comes in from the URL. */
@@ -13,7 +13,8 @@ const oneOf = <T extends string>(allowed: readonly T[], value: string | null): T
 /**
  * Browser mode only, for screenshots: `#view=field&lang=he&theme=light`,
  * `#project=partgeist&tab=session`, `#sheet=dorcula&tab=notebook`, `#viewer=<login>`,
- * and `&press=<label>` to click the button with that exact label once the screen is up.
+ * and `&press=<label>` to click the button with that exact text or aria-label once the screen
+ * is up.
  */
 export async function applyHash(): Promise<void> {
   if ("__TAURI_INTERNALS__" in window || !location.hash) return;
@@ -40,6 +41,8 @@ export async function applyHash(): Promise<void> {
     // Once the screen asked for has rendered, so the button exists.
     await tick();
     const buttons = [...document.querySelectorAll("button")];
-    buttons.find((b) => b.textContent?.trim() === press)?.click();
+    const labelled = (b: HTMLButtonElement) =>
+      b.textContent?.trim() === press || b.getAttribute("aria-label") === press;
+    buttons.find(labelled)?.click();
   }
 }

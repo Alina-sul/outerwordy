@@ -1,65 +1,88 @@
 <script lang="ts">
-  import { terms } from "$lib/stores/terms.svelte";
-  import type { Term } from "$lib/terminal/types";
-  import ContextMeter from "../terminal/ContextMeter.svelte";
-  import StatePill from "../terminal/StatePill.svelte";
+  import type { ProjectView } from "$lib/types";
+  import { t, type Key } from "$lib/i18n/index.svelte";
+  import { advice, needLine } from "$lib/terminal/describe";
+  import type { Mood, Term } from "$lib/terminal/types";
+  import Monster from "../shared/Monster.svelte";
 
   interface Props {
     term: Term;
-    /** The project's title. */
-    title: string;
+    /** The app the session belongs to, when it is still a project here. */
+    view: ProjectView | undefined;
+    mood: Mood;
     /** Whether this row's terminal is the one on screen. */
     on: boolean;
     onpick: () => void;
   }
-  let { term, title, on, onpick }: Props = $props();
-  const siblings = $derived(terms.forProject(term.project));
+  let { term, view, mood, on, onpick }: Props = $props();
+
+  const MOOD_LINE: Record<Mood, Key> = {
+    needs: "term.state.needs",
+    running: "sessions.line.working",
+    ready: "sessions.line.ready",
+    resting: "sessions.line.idle",
+  };
+  // What the session wants or is doing, most specific first.
+  const line = $derived(
+    needLine(term) ||
+      (mood === "running" && term.state?.tool) ||
+      t(term.alive ? MOOD_LINE[mood] : "sessions.line.ended"),
+  );
+  const tokens = $derived(term.state?.contextTokens ?? 0);
 </script>
 
-<div class="srow" class:on>
-  <button class="main" aria-pressed={on} onclick={onpick}>
-    <StatePill {term} dotOnly />
-    <span class="tx">
-      <b><bdi>{title}</bdi></b>
-      <span class="mono" dir="ltr"
-        >{term.kind}{siblings.length > 1
-          ? ` · ${siblings.indexOf(term) + 1}/${siblings.length}`
-          : ""}{term.state?.tool ? ` · ${term.state.tool}` : ""}</span
-      >
-    </span>
-  </button>
-  <!-- Compact shows on a row only once it matters, so a heavy session can be trimmed unopened. -->
-  <ContextMeter {term} compactWhenHeavy />
-</div>
+<button class="srow" class:on aria-pressed={on} onclick={onpick}>
+  <Monster {view} {mood} px={4} />
+  <span class="tx">
+    <span class="mono app"><bdi>{view?.project.title ?? term.project}</bdi></span>
+    <b dir="auto">{term.goal ?? t("sessions.noGoal")}</b>
+    <span class="line" dir="auto">{line}</span>
+  </span>
+  {#if advice(term)}
+    <span class="pill" style="--c:var(--amber)"
+      ><bdi dir="ltr">{Math.round(tokens / 1000)}k</bdi></span
+    >
+  {/if}
+</button>
 
 <style>
   .srow {
     display: flex;
-    gap: 8px;
+    gap: 12px;
     align-items: center;
-    flex-wrap: wrap;
+    inline-size: 100%;
+    text-align: start;
     border-radius: 10px;
-    padding: 4px 6px;
+    padding: 9px 10px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
   }
   .srow.on {
-    background: color-mix(in srgb, var(--violet) 18%, transparent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--violet) 45%, transparent);
-  }
-  .main {
-    flex: 1;
-    min-inline-size: 0;
-    display: flex;
-    gap: 9px;
-    align-items: center;
-    padding: 5px 4px;
+    background: var(--panel2);
+    box-shadow: 0 0 0 1.5px var(--fg);
   }
   .tx {
+    flex: 1;
     min-inline-size: 0;
     display: grid;
+    gap: 1px;
+  }
+  .app {
+    font-size: 11px;
   }
   .tx b {
-    font-weight: 500;
-    font-size: 13px;
+    font-weight: 600;
+    font-size: 13.5px;
+    line-height: 1.3;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .line {
+    font-size: 12px;
+    color: var(--fg2);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

@@ -1,7 +1,8 @@
 # Outerwordy
 
-The map screen for everything Alina and Dor build. A Mac app (Tauri 2, Rust core, Svelte 5)
-plus the `ow` CLI, sharing one core crate. The data is a separate private git repo
+Where Alina and Dor work with Claude: real Claude Code terminals for every app they build, with
+alerts, session notes and a Coach around them. A Mac app (Tauri 2, Rust core, Svelte 5) plus the
+`ow` CLI, sharing one core crate. The data is a separate private git repo
 (`outerwordy-data`, default `~/outerwordy-data`): one folder per project with `project.json`.
 
 ## Commands
@@ -31,12 +32,21 @@ No CI and no pull requests in this repo: commit to main and push (Alina's call, 
 
 ```
 crates/core      ow-core: model, derived stage, sigil (creature) generator, patch merge, git store,
-                 Claude session scanner, terminal launcher, config
+                 Claude session scanner, terminal launcher, session notes, Coach scan, config
 crates/cli       ow: thin argument parsing over the core
 apps/desktop     Svelte front end (src/) + Tauri shell (src-tauri/, commands over the core)
 docs/            PLAN.md (next version), DECISIONS.md, CONTRACT.md, FIRST-RUN.md (the ChatGPT
                  import prompt, Assess, working outside the day's run), the design page exports
 ```
+
+## Screens
+
+Sessions is home: a rail of sessions grouped by what each needs (creature = the app, its mood =
+the session's state), the real Claude terminal, a Notes tab, Compact and Fresh start beside the
+memory meter, and three reading buttons under the terminal. The top bar holds Sessions, Apps,
+Coach and Hatchery, the bell and New session; Today, Review, List and Settings are behind ≡.
+The redesign and its evidence: `docs/DECISIONS.md` (2026-11-25) and
+https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
 
 ## Conventions
 
@@ -51,9 +61,19 @@ docs/            PLAN.md (next version), DECISIONS.md, CONTRACT.md, FIRST-RUN.md
   any other way.
 - **The sigil is a contract.** `sigil.rs`, `apps/desktop/src/lib/species.ts` and the design page
   share one algorithm; a test pins the Partgeist creature. Change all three together or none.
-- **Every UI string goes through `t("key")`** with `en.ts` and `he.ts` holding identical keys
-  (TypeScript enforces it). Logical CSS only (`inset-inline-start`, `margin-inline`), so Hebrew
-  mirrors. User content renders with `dir="auto"`.
+- **English only** (Alina, 2026-11-25). Every UI string still goes through `t("key")` and lives in
+  `en.ts`. Keep logical CSS (`inset-inline-start`, `margin-inline`) and `dir="auto"` on user
+  content, which may be Hebrew.
+- **Session notes are a contract with Claude.** `crates/core/src/notes.rs` holds the file's shape
+  and the instruction appended to every session's system prompt; Compact, Fresh start and the
+  Notes tab all rely on that shape. Change them together.
+- **Only reading buttons under the terminal.** The terminal is the real Claude Code; anything the
+  person can type there does not get a button. Compact and Fresh start are the exception because
+  the app knows when they are due (`advice` in `lib/terminal/describe.ts`).
+- **The Coach makes no model call.** `coach.rs` counts phrases in `~/.claude/history.jsonl` and
+  looks for `CLAUDE.md` files. An accepted habit leaves `<!-- outerwordy:<id> -->` in the global
+  rules, which is how the Coach knows not to offer it again. The text a suggestion sends to
+  Claude is in `apps/desktop/src/lib/coach/prompts.ts`.
 - **No `any`.** Front-end types in `src/lib/types.ts` mirror the Rust structs by hand.
 - Tests live beside the Rust modules (`#[cfg(test)]`). Keep them.
 

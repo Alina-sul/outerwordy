@@ -5,6 +5,7 @@
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
   import { t } from "$lib/i18n/index.svelte";
+  import Coach from "$lib/components/coach/Coach.svelte";
   import FieldBoard from "$lib/components/field/FieldBoard.svelte";
   import Hatchery from "$lib/components/hatchery/Hatchery.svelte";
   import Discover from "$lib/components/manage/Discover.svelte";
@@ -15,7 +16,6 @@
   import Sessions from "$lib/components/sessions/Sessions.svelte";
   import ProjectSheet from "$lib/components/sheet/ProjectSheet.svelte";
   import Overlay from "$lib/components/shell/Overlay.svelte";
-  import Rail from "$lib/components/shell/Rail.svelte";
   import Toast from "$lib/components/shell/Toast.svelte";
   import TopBar from "$lib/components/shell/TopBar.svelte";
   import TodayScreen from "$lib/components/today/TodayScreen.svelte";
@@ -31,7 +31,6 @@
 <div class="app">
   <TopBar />
   <div class="body">
-    <Rail />
     <main>
       {#if field.loading}
         <p class="mono center">{t("loading")}</p>
@@ -39,8 +38,10 @@
         {#key field.open.project.id}<ProjectPage view={field.open} />{/key}
       {:else if screen === "field"}
         <FieldBoard />
-      {:else if screen === "sessions"}
-        <Sessions />
+      {:else if screen === "today"}
+        <TodayScreen />
+      {:else if screen === "coach"}
+        <Coach />
       {:else if screen === "hatchery"}
         <Hatchery />
       {:else if screen === "review"}
@@ -52,7 +53,7 @@
       {:else if screen === "discover"}
         <Discover />
       {:else}
-        <TodayScreen />
+        <Sessions />
       {/if}
     </main>
   </div>

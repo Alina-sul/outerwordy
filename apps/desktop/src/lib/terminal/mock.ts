@@ -16,13 +16,14 @@ const terms: Term[] = [
     kind: "claude",
     cwd: "~/private-projects/with-dor/partgeist",
     createdAt: new Date().toISOString(),
+    goal: "Make used_for optional for simple items",
     alive: true,
     state: {
       term: "mock-claude-1",
       activity: "needs",
       need: { kind: "plan", text: "" },
       tool: null,
-      contextTokens: 86_000,
+      contextTokens: 171_000,
       todos: [
         { text: "Make used_for optional in the model", done: true },
         { text: "Migrate existing rows", done: false },
@@ -36,6 +37,7 @@ const terms: Term[] = [
     kind: "claude",
     cwd: "~/private-projects/with-dor/outerwordy",
     createdAt: new Date().toISOString(),
+    goal: "Session rail with the creatures",
     alive: true,
     state: {
       term: "mock-claude-2",
@@ -70,6 +72,7 @@ export async function termStart(
     cwd: `~/${project}`,
     createdAt: new Date().toISOString(),
     moveId: options.moveId,
+    goal: options.prompt?.split("\n")[0]?.slice(0, 90),
     alive: true,
     state:
       kind === "claude"
@@ -142,8 +145,39 @@ export async function ask(project: string, mode: AskMode, text: string): Promise
 export async function digest(kind: DigestKind): Promise<string> {
   await new Promise((resolve) => setTimeout(resolve, 700));
   return kind === "summarize"
-    ? "• used_for הפך לשדה אופציונלי במודל\n• המיגרציה לשורות קיימות עוד לא רצה\n• הבדיקות עוברות\n→ לאשר את התוכנית כדי שהמיגרציה תרוץ"
-    : "Claude מציע לשנות את מבנה הנתונים כך שפריטים פשוטים לא יחייבו למלא למה הם משמשים. זה חוסך הקלדה, אבל צריך לעדכן את השורות שכבר קיימות.\n• לאשר: המיגרציה רצה עכשיו (מומלץ)\n• לדחות: נשארים עם השדה כחובה\n→ לאשר או לדחות את התוכנית";
+    ? "• used_for is now optional in the model\n• The migration for existing rows has not run yet\n• Tests pass\n→ Approve the plan so the migration runs"
+    : "Claude wants to change the data so simple items no longer need a reason filled in. That saves typing, but the rows that already exist have to be updated.\n→ Approve or reject the plan";
+}
+
+const notes = new Map<string, string>();
+const MOCK_NOTES = `# Session notes
+
+## Goal
+Make used_for optional for simple items
+
+## Done when
+- A simple item saves without used_for
+- Existing rows still open
+
+## Plan
+- [x] Make the field optional in the model
+- [ ] Migrate existing rows
+- [ ] Install and reopen
+
+## Decisions
+- Simple items are the ones with no parent
+
+## Only a person can test
+- Add a resistor in the installed app
+
+## Handover
+Model changed, tests pass. The migration waits for the plan to be approved.
+`;
+
+export const notesRead = async (id: string): Promise<string> => notes.get(id) ?? MOCK_NOTES;
+
+export async function notesWrite(id: string, text: string): Promise<void> {
+  notes.set(id, text);
 }
 
 export async function onSessions(handler: (terms: Term[]) => void): Promise<() => void> {

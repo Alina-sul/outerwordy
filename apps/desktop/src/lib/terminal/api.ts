@@ -1,7 +1,15 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
-import type { AskMode, AskReply, DigestKind, StartOptions, Term, TermKind } from "./types";
+import type {
+  AskMode,
+  AskReply,
+  DigestKind,
+  SoundName,
+  StartOptions,
+  Term,
+  TermKind,
+} from "./types";
 
 /** Outside the Tauri shell the terminal layer serves a small imitation, so the UI stays clickable. */
 const native = "__TAURI_INTERNALS__" in window;
@@ -24,6 +32,7 @@ export const termStart = (project: string, kind: TermKind, options: StartOptions
         prompt: options.prompt ?? null,
         moveId: options.moveId ?? null,
         resume: options.resume ?? null,
+        notesFrom: options.notesFrom ?? null,
       })
     : mock.termStart(project, kind, options);
 
@@ -64,6 +73,18 @@ export const termEnd = (id: string) =>
 /** Shows one system notification. A plain browser has none to show. */
 export const notify = (title: string, body: string) =>
   native ? invoke<void>("notify", { title, body }) : Promise.resolve();
+
+/** Plays one alert sound. A plain browser stays silent. */
+export const playSound = (name: SoundName) =>
+  native ? invoke<void>("play_sound", { name }) : Promise.resolve();
+
+/** A session's notes file as it is now. */
+export const notesRead = (id: string) =>
+  native ? invoke<string>("notes_read", { id }) : mock.notesRead(id);
+
+/** Saves an edit the person made to a session's notes. */
+export const notesWrite = (id: string, text: string) =>
+  native ? invoke<void>("notes_write", { id, text }) : mock.notesWrite(id, text);
 
 /** Whether the app was started to test itself (`OUTERWORDY_SELFTEST`); never in a browser. */
 export const selfTestWanted = () =>

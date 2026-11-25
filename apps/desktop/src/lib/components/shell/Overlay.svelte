@@ -2,6 +2,7 @@
   import { nav } from "$lib/stores/nav.svelte";
   import { t } from "$lib/i18n/index.svelte";
   import Jump from "./Jump.svelte";
+  import NewSession from "./NewSession.svelte";
   import PasteSheet from "./PasteSheet.svelte";
 
   const close = () => (nav.overlay = null);
@@ -9,9 +10,11 @@
 
 {#if nav.overlay}
   <button class="scrim" aria-label={t("close")} onclick={close}></button>
-  <div class="over" class:wide={nav.overlay === "paste"} role="dialog" aria-modal="true">
+  <div class="over" class:wide={nav.overlay !== "jump"} role="dialog" aria-modal="true">
     {#if nav.overlay === "paste"}
       <PasteSheet onclose={close} />
+    {:else if nav.overlay === "new"}
+      <NewSession onclose={close} />
     {:else}
       <Jump onclose={close} />
     {/if}

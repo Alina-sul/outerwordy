@@ -9,7 +9,7 @@ see the next move, and step into the terminal.
 - **Paste** an `outerwordy/v1` block from ChatGPT or Claude, see the diff, apply. See
   `docs/CONTRACT.md`.
 - **Continue in terminal** reopens the latest Claude Code session for the project.
-- English and Hebrew, dark and light.
+- English, dark and light.
 
 ## Install
 

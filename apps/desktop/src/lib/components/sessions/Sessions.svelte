@@ -3,98 +3,251 @@
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
   import { terms } from "$lib/stores/terms.svelte";
-  import { ACTIVITY_COLOR, activityOf } from "$lib/terminal/describe";
-  import type { Activity, Term } from "$lib/terminal/types";
-  import ContextMeter from "../terminal/ContextMeter.svelte";
+  import { activityOf, advice } from "$lib/terminal/describe";
+  import type { Mood, Term } from "$lib/terminal/types";
+  import Monster from "../shared/Monster.svelte";
+  import MemoryMeter from "../terminal/MemoryMeter.svelte";
   import StatePill from "../terminal/StatePill.svelte";
   import TermPane from "../terminal/TermPane.svelte";
+  import NotesPane from "./NotesPane.svelte";
   import SessionRow from "./SessionRow.svelte";
 
   // Grouped by what each session needs from the person, most urgent first.
-  const groups: { activity: Activity; label: Key }[] = [
-    { activity: "needs", label: "sessions.needs" },
-    { activity: "running", label: "sessions.running" },
-    { activity: "idle", label: "sessions.idle" },
-    { activity: "ended", label: "sessions.ended" },
+  const groups: { mood: Mood; label: Key; color: string }[] = [
+    { mood: "needs", label: "sessions.needs", color: "amber" },
+    { mood: "running", label: "sessions.running", color: "cyan" },
+    { mood: "ready", label: "sessions.ready", color: "violet" },
+    { mood: "resting", label: "sessions.resting", color: "fg3" },
   ];
-  let picked = $state<string | null>(null);
-  const shown = $derived(terms.byId(picked) ?? terms.needing[0] ?? terms.list[0] ?? null);
-  const title = (term: Term) => field.find(term.project)?.project.title ?? term.project;
+  type Tab = "claude" | "notes";
+  let tab = $state<Tab>("claude");
 
-  function openProject(term: Term) {
-    terms.select(term.project, term.id);
-    nav.openProject(term.project, "session");
+  function moodOf(term: Term): Mood {
+    const activity = activityOf(term);
+    if (activity === "needs" || activity === "running") return activity;
+    return terms.ready(term) ? "ready" : "resting";
+  }
+
+  const shown = $derived(terms.byId(terms.current) ?? terms.needing[0] ?? terms.list[0] ?? null);
+  const view = $derived(shown ? field.find(shown.project) : undefined);
+  const advised = $derived(shown ? advice(shown) : null);
+  const thousands = $derived(Math.round((shown?.state?.contextTokens ?? 0) / 1000));
+
+  // The session on screen counts as looked at, and stays quiet while it is being watched.
+  $effect(() => {
+    if (shown) terms.focus(shown.id);
+    terms.onScreen = shown?.id ?? null;
+    return () => (terms.onScreen = null);
+  });
+
+  function pick(id: string) {
+    terms.focus(id);
+    tab = "claude";
   }
 </script>
 
-<div class="page">
-  <div class="head">
-    <h2><b>▶</b> {t("nav.sessions")}</h2>
-    <p>{t("sessions.sub")}</p>
+{#if !shown}
+  <div class="empty">
+    <span class="pixel">{t("sessions.empty")}</span>
+    <p>{t("sessions.empty.sub")}</p>
+    <button class="btn big" onclick={() => (nav.overlay = "new")}
+      >{t("new.button")} <kbd>⌘N</kbd></button
+    >
   </div>
-  {#if !shown}
-    <p class="mono">{t("sessions.empty")}</p>
-  {:else}
-    <div class="sx">
-      <div class="stack">
-        {#each groups as group (group.activity)}
-          {@const list = terms.list.filter((term) => activityOf(term) === group.activity)}
-          {#if list.length}
-            <div class="panel tint" style="--c:var(--{ACTIVITY_COLOR[group.activity]})">
-              <div class="pixel lab">{t(group.label)} {list.length}</div>
-              {#each list as term (term.id)}
-                <SessionRow
-                  {term}
-                  title={title(term)}
-                  on={term.id === shown.id}
-                  onpick={() => (picked = term.id)}
-                />
-              {/each}
-            </div>
-          {/if}
-        {/each}
-        <p class="mono">{t("sessions.local")}</p>
-      </div>
-      <div class="main">
-        <div class="row bar">
-          <b><bdi>{title(shown)}</bdi></b>
-          <StatePill term={shown} />
-          <button class="btn t sm" style="--c:var(--violet)" onclick={() => openProject(shown)}
-            >{t("sessions.open")}</button
-          >
-          <span class="grow"></span>
-          <ContextMeter term={shown} />
+{:else}
+  <div class="sx">
+    <aside class="rail">
+      {#each groups as group (group.mood)}
+        {@const list = terms.list.filter((term) => moodOf(term) === group.mood)}
+        {#if list.length}
+          <div class="grp tint" style="--c:var(--{group.color})">
+            <div class="pixel lab"><span class="grow">{t(group.label)}</span>{list.length}</div>
+            {#each list as term (term.id)}
+              <SessionRow
+                {term}
+                view={field.find(term.project)}
+                mood={group.mood}
+                on={term.id === shown.id}
+                onpick={() => pick(term.id)}
+              />
+            {/each}
+          </div>
+        {/if}
+      {/each}
+      <button class="btn ghost new" onclick={() => (nav.overlay = "new")}
+        >+ {t("new.button")} <kbd>⌘N</kbd></button
+      >
+    </aside>
+    <section class="main">
+      <div class="head2">
+        <Monster {view} mood={moodOf(shown)} px={5} />
+        <div class="title">
+          <span class="mono"><bdi>{view?.project.title ?? shown.project}</bdi></span>
+          <b dir="auto">{shown.goal ?? t("sessions.noGoal")}</b>
         </div>
-        {#key shown.id}<TermPane term={shown} />{/key}
+        <MemoryMeter term={shown} />
       </div>
-    </div>
-  {/if}
-</div>
+      {#if advised}
+        <p class="tip">
+          {t(`memory.tip.${advised}`, { k: thousands })}
+        </p>
+      {/if}
+      <div class="tabs" role="tablist">
+        <button
+          class="tab"
+          class:on={tab === "claude"}
+          role="tab"
+          aria-selected={tab === "claude"}
+          onclick={() => (tab = "claude")}>{t("sessions.tab.claude")}</button
+        >
+        <button
+          class="tab"
+          class:on={tab === "notes"}
+          role="tab"
+          aria-selected={tab === "notes"}
+          onclick={() => (tab = "notes")}>{t("sessions.tab.notes")}</button
+        >
+        <span class="tools">
+          <StatePill term={shown} />
+          {#if view}
+            <button class="btn quiet sm" onclick={() => nav.openProject(shown.project, "session")}
+              >{t("sessions.app")}</button
+            >
+          {/if}
+          <button class="btn quiet sm" onclick={() => terms.end(shown.id)}>{t("term.end")}</button>
+        </span>
+      </div>
+      <!-- The terminal stays mounted behind the notes, so switching tabs never reconnects it. -->
+      <div class="pane" class:hidden={tab !== "claude"}>
+        {#key shown.id}<TermPane term={shown} fill />{/key}
+      </div>
+      {#if tab === "notes"}
+        <div class="pane">
+          {#key shown.id}<NotesPane id={shown.id} />{/key}
+        </div>
+      {/if}
+    </section>
+  </div>
+{/if}
 
 <style>
-  .page {
-    padding: 20px 22px 26px;
+  .sx {
+    block-size: 100%;
+    display: grid;
+    grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+    min-block-size: 0;
+  }
+  .rail {
+    border-inline-end: 1px solid var(--line);
+    padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    block-size: 100%;
+    gap: 12px;
     overflow: auto;
+    min-block-size: 0;
   }
-  .sx {
-    display: grid;
-    grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
-    gap: 14px;
-    align-items: start;
+  .grp {
+    border-radius: 12px;
+    padding: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .grp .lab {
+    margin: 0;
+  }
+  .new {
+    justify-content: center;
   }
   .main {
     min-inline-size: 0;
+    min-block-size: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px 14px;
   }
-  .bar {
-    padding-block-end: 8px;
+  .head2 {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding-block-end: 10px;
   }
-  @media (max-width: 900px) {
+  .title {
+    flex: 1;
+    min-inline-size: 180px;
+    display: grid;
+  }
+  .title b {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .tip {
+    margin-block-end: 10px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    font-size: 13px;
+    background: color-mix(in srgb, var(--amber) 12%, var(--surface));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--amber) 40%, transparent);
+  }
+  .tabs {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .tab {
+    padding: 7px 14px;
+    border-radius: 9px 9px 0 0;
+    color: var(--fg2);
+    font-size: 12.5px;
+    background: var(--dim);
+  }
+  .tab.on {
+    background: var(--term);
+    color: var(--tfg);
+  }
+  .tools {
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-block-end: 5px;
+  }
+  .pane {
+    flex: 1;
+    min-block-size: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .pane.hidden {
+    display: none;
+  }
+  .empty {
+    block-size: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+    padding: 24px;
+  }
+  .empty p {
+    color: var(--fg2);
+    max-inline-size: 46ch;
+  }
+  @media (max-width: 760px) {
     .sx {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    .rail {
+      border-inline-end: 0;
+      border-block-end: 1px solid var(--line);
+      max-block-size: 34vh;
     }
   }
 </style>

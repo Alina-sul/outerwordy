@@ -1,14 +1,14 @@
 <script lang="ts">
   import { field } from "$lib/stores/field.svelte";
   import { t, type Key } from "$lib/i18n/index.svelte";
-  import { DOMAINS, type Config, type Lang, type Terminal, type Theme } from "$lib/types";
+  import { ALERT_SOUNDS, alerts } from "$lib/stores/alerts.svelte";
+  import { DOMAINS, type Config, type Terminal, type Theme } from "$lib/types";
   import Sigil from "../shared/Sigil.svelte";
   import Avatar from "../shared/Avatar.svelte";
   import { sigilPreview } from "$lib/species";
 
   const cfg = $derived(field.config);
   const save = (patch: Partial<Config>) => cfg && field.saveConfig({ ...cfg, ...patch });
-  const langs: Lang[] = ["en", "he"];
   const themes: Theme[] = ["auto", "dark", "light"];
   const terminals: Terminal[] = ["terminal", "iterm", "ghostty"];
   /** The folders typed into one box, comma between them. */
@@ -22,14 +22,6 @@
 {#if cfg}
   <section class="settings">
     <div class="set">
-      <span class="pixel">{t("settings.lang")}</span>
-      <div class="seg">
-        {#each langs as l (l)}<button class:on={cfg.lang === l} onclick={() => save({ lang: l })}
-            >{l}</button
-          >{/each}
-      </div>
-    </div>
-    <div class="set">
       <span class="pixel">{t("settings.theme")}</span>
       <div class="seg">
         {#each themes as th (th)}<button
@@ -41,9 +33,15 @@
     <div class="set">
       <span class="pixel">{t("settings.text")}</span>
       <div class="seg">
-        {#each [["s", 1], ["m", 1.15], ["l", 1.3]] as [k, v] (k)}
+        {#each [["s", 1], ["m", 1.15], ["l", 1.3], ["xl", 1.6]] as [k, v] (k)}
           <button
-            class:on={(cfg.textScale >= 1.3 ? "l" : cfg.textScale >= 1.15 ? "m" : "s") === k}
+            class:on={(cfg.textScale >= 1.6
+              ? "xl"
+              : cfg.textScale >= 1.3
+                ? "l"
+                : cfg.textScale >= 1.15
+                  ? "m"
+                  : "s") === k}
             onclick={() => save({ textScale: Number(v) })}>{t(`settings.text.${k}` as Key)}</button
           >
         {/each}
@@ -58,6 +56,22 @@
             onclick={() => save({ contrast: Number(v) })}>{t(`settings.quiet.${k}` as Key)}</button
           >
         {/each}
+      </div>
+    </div>
+    <div class="set">
+      <span class="pixel">{t("settings.sounds")}</span>
+      <div class="sounds">
+        {#each ALERT_SOUNDS as name (name)}
+          <span class="seg">
+            <button
+              class:on={alerts.sounds[name]}
+              aria-pressed={alerts.sounds[name]}
+              onclick={() => alerts.toggle(name)}>{t(`alert.${name}` as Key)}</button
+            >
+            <button onclick={() => alerts.test(name)}>▶ {t("settings.sounds.test")}</button>
+          </span>
+        {/each}
+        <span class="mono">{t("settings.sounds.note")}</span>
       </div>
     </div>
     <div class="set">
@@ -191,5 +205,11 @@
     display: grid;
     gap: 10px;
     justify-items: center;
+  }
+  .sounds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
   }
 </style>

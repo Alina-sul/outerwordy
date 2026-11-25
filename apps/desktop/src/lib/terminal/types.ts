@@ -42,6 +42,8 @@ export interface Term {
   createdAt: string;
   /** The move this session was started for. */
   moveId?: string;
+  /** One line saying what the session is for, taken from its first message. */
+  goal?: string;
   /** Whether its program is still running. */
   alive: boolean;
   state: SessionState | null;
@@ -72,4 +74,13 @@ export interface StartOptions {
   moveId?: string;
   /** An existing Claude conversation to reopen instead of starting a new one. */
   resume?: string;
+  /** A session whose notes the new one inherits: a fresh start. */
+  notesFrom?: string;
 }
+
+/** The alert sounds, by the name the shell plays them with. */
+export type SoundName = "permission" | "question" | "hands" | "ready" | "stuck" | "long" | "alina";
+/** What a session is doing, as its creature acts it out. */
+export type Mood = "needs" | "running" | "ready" | "resting";
+/** What the memory buttons recommend for a session, if anything. */
+export type Advice = "compact" | "fresh";

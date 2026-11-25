@@ -120,7 +120,6 @@ class FieldStore {
 
   /** Puts language, theme and the look presets on the document. */
   applyConfig(c: Config): void {
-    i18n.set(c.lang);
     const root = document.documentElement;
     if (c.theme === "auto") root.removeAttribute("data-theme");
     else root.setAttribute("data-theme", c.theme);
@@ -130,7 +129,10 @@ class FieldStore {
   /** Text size and quiet-text brightness are fixed presets, set as attributes the CSS keys on. */
   applyLook(textScale: number, contrast: number): void {
     const root = document.documentElement;
-    root.setAttribute("data-text", textScale >= 1.3 ? "l" : textScale >= 1.15 ? "m" : "s");
+    root.setAttribute(
+      "data-text",
+      textScale >= 1.6 ? "xl" : textScale >= 1.3 ? "l" : textScale >= 1.15 ? "m" : "s",
+    );
     root.setAttribute("data-quiet", contrast >= 80 ? "bright" : contrast >= 50 ? "normal" : "dim");
   }
 

@@ -1,5 +1,6 @@
 import { field } from "$lib/stores/field.svelte";
 import { nav, NUMBERED_SCREENS } from "$lib/stores/nav.svelte";
+import { terms } from "$lib/stores/terms.svelte";
 
 function typing(e: KeyboardEvent): HTMLElement | null {
   const el = e.target instanceof HTMLElement ? e.target : null;
@@ -15,6 +16,14 @@ function travel(e: KeyboardEvent): boolean {
   return true;
 }
 
+/** ⌘J: the next session that is waiting for the person. */
+function nextWaiting(): void {
+  const term = terms.nextWaiting();
+  if (!term) return;
+  terms.focus(term.id);
+  nav.go("sessions");
+}
+
 /** The ⌘ shortcuts that open a screen or a sheet. */
 function command(e: KeyboardEvent): boolean {
   const key = e.key.toLowerCase();
@@ -25,6 +34,8 @@ function command(e: KeyboardEvent): boolean {
   else if (key === "r") nav.go("review");
   else if (key === ",") nav.go("settings");
   else if (key === "k") nav.overlay = "jump";
+  else if (key === "n") nav.overlay = "new";
+  else if (key === "j") nextWaiting();
   else if (key === "enter" && open)
     void field.continueInTerminal(open.project.id, open.sessions[0]?.id);
   else return false;

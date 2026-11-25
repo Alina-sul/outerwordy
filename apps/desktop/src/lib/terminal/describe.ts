@@ -1,6 +1,6 @@
 import { t, type Key } from "$lib/i18n/index.svelte";
 import { CONTEXT_HOT, CONTEXT_WARN } from "./constants";
-import type { Activity, Need, Term } from "./types";
+import type { Activity, Advice, Need, SoundName, Term } from "./types";
 
 /** The colour token each activity shows in, the same on every screen. */
 export const ACTIVITY_COLOR: Record<Activity, string> = {
@@ -40,10 +40,26 @@ export function needLine(term: Term): string {
   return need ? t(describeNeed(need).key, { tool: need.text }) : "";
 }
 
+/**
+ * What the memory buttons recommend. Only for a paused session: compacting or replacing one in
+ * the middle of a turn would cut its work short.
+ */
+export function advice(term: Term): Advice | null {
+  const activity = activityOf(term);
+  const tokens = term.state?.contextTokens ?? 0;
+  if (term.kind !== "claude" || (activity !== "idle" && activity !== "needs")) return null;
+  if (tokens >= CONTEXT_HOT) return "fresh";
+  return tokens >= CONTEXT_WARN ? "compact" : null;
+}
+
+/** The sound a waiting session makes: a permission is the urgent one, the rest are questions. */
+export const needSound = (need: Need): Extract<SoundName, "permission" | "question"> =>
+  need.kind === "permission" ? "permission" : "question";
+
 /** The colour of a context size: calm, worth compacting, nearly full. */
 export function contextColor(tokens: number): string {
-  if (tokens > CONTEXT_HOT) return "coral";
-  return tokens > CONTEXT_WARN ? "amber" : "cyan";
+  if (tokens >= CONTEXT_HOT) return "coral";
+  return tokens >= CONTEXT_WARN ? "amber" : "cyan";
 }
 
 /** A short name for a session's tab: its kind, numbered when a project has several of it. */

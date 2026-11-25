@@ -105,3 +105,36 @@ asks `gh api repos/<repo>/releases/latest`, downloads the asset with `gh release
 its own bundle, re-signs ad hoc and reopens (`crates/core/src/update.rs`). Builds are ad-hoc
 signed and Apple Silicon only. `scripts/release.sh` publishes; `scripts/install-outerwordy.sh` is
 the one file to send a new person.
+
+## 2026-11-25 — Sessions are home; the app does the housekeeping Dor cannot
+
+A read-only study of 30 days on Dor's Mac (601 Claude sessions) showed what the 0.5 app missed.
+He runs a median of 19 sessions a day, 3 to 6 at once, all started from Warp; 243 sessions passed
+150k tokens and 7 were ever compacted; he misses which session waits for him; and he retyped the
+same rules in up to 136 sessions. Outerwordy was opened on one evening. So 0.6 is built around the
+real terminal instead of around planning:
+
+- **Sessions is the first screen.** Today, Review and List moved behind ≡. Shell sessions are no
+  longer offered (the type stays, because the self-test and older sessions use it).
+- **Notes per session** (`notes.rs`), given to Claude with `--add-dir` and a standing instruction
+  via `--append-system-prompt`. Checked with a real run: Claude filled Goal, Done when, Plan,
+  Decisions and Handover unprompted. `--add-dir` takes several folders, so it must be followed by
+  an option, never by the prompt.
+- **Compact and Fresh start beside the memory meter**, lit amber when due: 150k and paused →
+  Compact, 300k → Fresh start, which starts a new session that inherits the notes. The bands are
+  the study's and are starting values.
+- **Only Summarize, Explain simply and "What do you need?" under the terminal.** Alina cut the
+  rest: the terminal is where Dor types.
+- **A bell in the top bar** instead of a side list, and seven FM-bell sounds built into the binary
+  and played with `afplay` (no permission needed; banners still need Notifications allowed).
+  Four are in use: permission, question, ready to try, getting long. `hands`, `stuck` and `alina`
+  wait for the features that would trigger them.
+- **The creature is the status light**: it hops when its session needs the person, bobs while it
+  works, and sleeps otherwise.
+- **Coach** (`coach.rs`): retyped instructions and apps with no `CLAUDE.md`, each with a button
+  that starts the Claude session that writes it. No model call in the scan.
+- **English only.** A config saved in Hebrew loads as English.
+
+Not built yet, in the order planned: the virtual dev team in claude-infra (Checker and Saver
+first), attaching to sessions started outside the app, the hardware and stuck alerts, the Coach's
+card under the terminal, and Alina's merge queue.

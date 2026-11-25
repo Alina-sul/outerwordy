@@ -131,7 +131,7 @@ class FieldStore {
     const root = document.documentElement;
     root.setAttribute(
       "data-text",
-      textScale >= 1.6 ? "xl" : textScale >= 1.3 ? "l" : textScale >= 1.15 ? "m" : "s",
+      textScale >= 1.8 ? "xl" : textScale >= 1.3 ? "l" : textScale >= 1.15 ? "m" : "s",
     );
     root.setAttribute("data-quiet", contrast >= 80 ? "bright" : contrast >= 50 ? "normal" : "dim");
   }

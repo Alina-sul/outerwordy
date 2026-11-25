@@ -33,9 +33,9 @@
     <div class="set">
       <span class="pixel">{t("settings.text")}</span>
       <div class="seg">
-        {#each [["s", 1], ["m", 1.15], ["l", 1.3], ["xl", 1.6]] as [k, v] (k)}
+        {#each [["s", 1], ["m", 1.15], ["l", 1.3], ["xl", 1.8]] as [k, v] (k)}
           <button
-            class:on={(cfg.textScale >= 1.6
+            class:on={(cfg.textScale >= 1.8
               ? "xl"
               : cfg.textScale >= 1.3
                 ? "l"

@@ -29,6 +29,9 @@ pub struct Term {
     /// The move this session was started for, when it was started from one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub move_id: Option<String>,
+    /// One line saying what the session is for, taken from its first message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal: Option<String>,
 }
 
 /// The registry file, next to the config.
@@ -70,13 +73,19 @@ pub fn remove(path: &Path, id: &str) -> Result<()> {
     save(path, &terms)
 }
 
-/// The program a terminal runs. A Claude terminal reports to `ow hook`; `resume` reopens a
-/// conversation that already exists, `prompt` hands a new one its first message.
+/// The program a terminal runs. A Claude terminal reports to `ow hook` and is given its notes
+/// folder with the standing instruction to use it; `resume` reopens a conversation that already
+/// exists, `prompt` hands a new one its first message.
 pub fn argv(term: &Term, ow: &Path, shell: &str, resume: bool, prompt: Option<&str>) -> Vec<String> {
     match term.kind {
         TermKind::Shell => vec![shell.to_owned(), "-l".to_owned()],
         TermKind::Claude => {
-            let mut argv = vec!["claude".to_owned(), if resume { "--resume" } else { "--session-id" }.to_owned(), term.id.clone(), "--settings".to_owned(), crate::session_state::hook_settings(ow, &term.id)];
+            let notes = crate::notes::root();
+            let mut argv = vec!["claude".to_owned(), if resume { "--resume" } else { "--session-id" }.to_owned(), term.id.clone()];
+            // `--add-dir` takes several folders, so an option has to follow it, never the prompt.
+            argv.extend(["--add-dir".to_owned(), crate::notes::dir(&notes, &term.id).to_string_lossy().into_owned()]);
+            argv.extend(["--settings".to_owned(), crate::session_state::hook_settings(ow, &term.id)]);
+            argv.extend(["--append-system-prompt".to_owned(), crate::notes::instruction(&crate::notes::path(&notes, &term.id))]);
             argv.extend(prompt.filter(|p| !p.trim().is_empty()).map(str::to_owned));
             argv
         }
@@ -88,7 +97,7 @@ mod tests {
     use super::*;
 
     fn term(id: &str, kind: TermKind) -> Term {
-        Term { id: id.into(), project: "p".into(), kind, cwd: "/tmp".into(), created_at: Utc::now(), move_id: None }
+        Term { id: id.into(), project: "p".into(), kind, cwd: "/tmp".into(), created_at: Utc::now(), move_id: None, goal: None }
     }
 
     #[test]
@@ -109,9 +118,11 @@ mod tests {
         let ow = Path::new("/x/ow");
         let fresh = argv(&term("id-1", TermKind::Claude), ow, "/bin/zsh", false, Some("Flash the build"));
         assert_eq!(&fresh[..3], ["claude", "--session-id", "id-1"]);
-        assert_eq!((fresh[3].as_str(), fresh.last().map(String::as_str)), ("--settings", Some("Flash the build")));
+        assert_eq!((fresh[3].as_str(), fresh[5].as_str(), fresh[7].as_str()), ("--add-dir", "--settings", "--append-system-prompt"));
+        assert!(fresh[4].ends_with("notes/id-1") && fresh[8].contains("NOTES.md"));
+        assert_eq!(fresh.last().map(String::as_str), Some("Flash the build"));
         let again = argv(&term("id-1", TermKind::Claude), ow, "/bin/zsh", true, None);
-        assert_eq!((again[1].as_str(), again.len()), ("--resume", 5));
+        assert_eq!((again[1].as_str(), again.len()), ("--resume", 9));
         assert_eq!(argv(&term("s", TermKind::Shell), ow, "/bin/zsh", false, Some("ignored")), ["/bin/zsh", "-l"]);
     }
 }

@@ -19,8 +19,10 @@ use tauri::State;
 use crate::AppState;
 
 mod ask;
+mod coach;
 mod link;
 mod selftest;
+mod sound;
 pub(crate) mod terminal;
 mod today;
 
@@ -412,5 +414,5 @@ fn update_apply(app: tauri::AppHandle, state: State<AppState>, update: Update) -
 }
 
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![load_field, refresh_github, preview_all, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review, app_version, update_check, update_apply, today::plan_day, today::set_run, today::clear_day, terminal::term_list, terminal::term_start, terminal::term_attach, terminal::term_write, terminal::term_resize, terminal::term_detach, terminal::term_end, terminal::notify, ask::ask, ask::digest, selftest::selftest_wanted, selftest::selftest_report]
+    tauri::generate_handler![load_field, refresh_github, preview_all, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review, app_version, update_check, update_apply, today::plan_day, today::set_run, today::clear_day, terminal::term_list, terminal::term_start, terminal::term_attach, terminal::term_write, terminal::term_resize, terminal::term_detach, terminal::term_end, terminal::notify, terminal::notes_read, terminal::notes_write, coach::coach_scan, sound::play_sound, ask::ask, ask::digest, selftest::selftest_wanted, selftest::selftest_report]
 }

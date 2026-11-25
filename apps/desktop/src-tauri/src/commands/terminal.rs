@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use chrono::Utc;
 use ow_core::session_state::{self, SessionState};
 use ow_core::terms::{self, Term, TermKind};
-use ow_core::{repo, Store};
+use ow_core::{notes, repo, Store};
 use ow_pty::{Conn, Event, Spec};
 use serde::Serialize;
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -78,8 +78,9 @@ pub fn term_list() -> Vec<TermView> {
 /// Starts a new session in a project's folder. For a Claude session `prompt` becomes its first
 /// message and `move_id` records which move it was started for. `resume` opens an existing
 /// Claude conversation instead (one from Tell Claude, or from the project's session list).
+/// `notes_from` names a session whose notes the new one inherits: a fresh start.
 #[tauri::command(async)]
-pub fn term_start(state: State<AppState>, project: String, kind: TermKind, prompt: Option<String>, move_id: Option<String>, resume: Option<String>) -> CmdResult<TermView> {
+pub fn term_start(state: State<AppState>, project: String, kind: TermKind, prompt: Option<String>, move_id: Option<String>, resume: Option<String>, notes_from: Option<String>) -> CmdResult<TermView> {
     let p = Store::open(config(&state).data_dir).load(&project).map_err(err)?.ok_or_else(|| format!("no project {project}"))?;
     let dir = p.local_path.ok_or("this project has no local folder yet; add one in its details")?;
     let cwd = repo::expand_home(&dir);
@@ -88,7 +89,12 @@ pub fn term_start(state: State<AppState>, project: String, kind: TermKind, promp
     }
     let resuming = resume.is_some() && kind == TermKind::Claude;
     let id = resume.filter(|_| resuming).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-    let term = Term { id, project, kind, cwd: cwd.to_string_lossy().into_owned(), created_at: Utc::now(), move_id };
+    let inherited = notes_from.as_deref().and_then(|from| notes::goal_of(&notes::read(&notes::root(), from)));
+    let goal = inherited.or_else(|| prompt.as_deref().and_then(notes::goal_line));
+    if kind == TermKind::Claude {
+        notes::ensure(&notes::root(), &id, goal.as_deref(), notes_from.as_deref()).map_err(err)?;
+    }
+    let term = Term { id, project, kind, cwd: cwd.to_string_lossy().into_owned(), created_at: Utc::now(), move_id, goal };
     // A conversation that is already open in a terminal is shown, not started twice.
     if !ow_pty::alive(&terms::sock_path(&term.id)) {
         start_host(&term, resuming, prompt.as_deref())?;
@@ -105,6 +111,10 @@ pub fn term_attach(state: State<AppState>, id: String, cols: u16, rows: u16, on_
     let term = find(&id)?;
     let sock = terms::sock_path(&id);
     if !ow_pty::alive(&sock) {
+        // A session from before notes existed gets its file now, so the folder Claude is given exists.
+        if term.kind == TermKind::Claude {
+            notes::ensure(&notes::root(), &id, term.goal.as_deref(), None).map_err(err)?;
+        }
         start_host(&term, term.kind == TermKind::Claude, None)?;
     }
     let mut reader = Conn::attach(&sock).map_err(err)?;
@@ -173,5 +183,18 @@ pub fn term_end(state: State<AppState>, id: String) -> CmdResult<()> {
     }
     term_detach(state, id.clone())?;
     session_state::forget(&session_state::dir(), &id);
+    notes::forget(&notes::root(), &id);
     terms::remove(&terms::registry_path(), &id).map_err(err)
+}
+
+/// A session's notes as they are now. The window shows them and re-reads while they are open.
+#[tauri::command]
+pub fn notes_read(id: String) -> String {
+    notes::read(&notes::root(), &id)
+}
+
+/// Saves an edit the person made to a session's notes.
+#[tauri::command]
+pub fn notes_write(id: String, text: String) -> CmdResult<()> {
+    notes::write(&notes::root(), &id, &text).map_err(err)
 }

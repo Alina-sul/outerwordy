@@ -7,6 +7,7 @@
 
 pub mod ask;
 pub mod cache;
+pub mod coach;
 pub mod config;
 pub mod digest;
 pub mod discover;
@@ -14,6 +15,7 @@ pub mod github;
 pub mod local_paths;
 pub mod merge;
 pub mod model;
+pub mod notes;
 pub mod patch;
 pub mod presence;
 pub mod progress;

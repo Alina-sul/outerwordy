@@ -36,7 +36,7 @@ const HELP: &str = "ow — outerwordy from the terminal
   ow add <path>                                        make a project from a local repo
   ow exclude <path>                                    never offer this repo again
   ow refresh [id]                                      pull plan progress from GitHub into the cache
-  ow config [--lang en|he] [--terminal terminal|iterm|ghostty] [--theme auto|dark|light]
+  ow config [--terminal terminal|iterm|ghostty] [--theme auto|dark|light]
 ";
 
 fn main() {
@@ -254,10 +254,6 @@ fn digest_cmd(args: &Args, config: &Config) -> Result<()> {
 }
 
 fn set_config(args: &Args, config: &mut Config) -> Result<()> {
-    if let Some(l) = args.flag("lang") {
-        if !matches!(l, "en" | "he") { bail!("lang must be en or he"); }
-        config.lang = l.to_owned();
-    }
     if let Some(t) = args.flag("terminal") {
         config.terminal = serde_json::from_value(serde_json::Value::String(t.to_owned())).context("terminal must be terminal, iterm or ghostty")?;
     }

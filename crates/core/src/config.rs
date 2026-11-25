@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 use crate::terminal::Terminal;
 use crate::Result;
 
+/// The app is English only since 0.6 (decided 2026-11-25); a config saved in Hebrew loads as English.
+const ENGLISH: &str = "en";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Config {
@@ -37,8 +40,7 @@ impl Default for Config {
         Config {
             data_dir: home.join("outerwordy-data"),
             user: std::env::var("USER").unwrap_or_else(|_| "me".into()),
-            // Hebrew is the default for a new install; an existing config keeps its language.
-            lang: "he".into(),
+            lang: ENGLISH.into(),
             terminal: Terminal::default(),
             theme: "auto".into(),
             text_scale: 1.0,
@@ -77,7 +79,9 @@ impl Config {
         if !path.exists() {
             return Ok(Config::default());
         }
-        Ok(serde_json::from_str(&fs::read_to_string(path)?)?)
+        let mut config: Config = serde_json::from_str(&fs::read_to_string(path)?)?;
+        config.lang = ENGLISH.into();
+        Ok(config)
     }
 
     pub fn save(&self) -> Result<()> {

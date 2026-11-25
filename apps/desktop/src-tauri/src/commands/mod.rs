@@ -168,7 +168,7 @@ fn view(p: Project, ctx: &Ctx) -> ProjectView {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn load_field(state: State<AppState>) -> CmdResult<Field> {
     let cfg = config(&state);
     let store = Store::open(&cfg.data_dir);
@@ -238,8 +238,9 @@ fn hostname() -> Option<String> {
 }
 
 /// Fetches plan progress from GitHub for every project with a repo. Slow; the window calls it
-/// after first paint and again every few minutes.
-#[tauri::command]
+/// after first paint and again every few minutes. Async, so the window stays usable meanwhile:
+/// a plain command runs on the main thread and froze everything until GitHub had answered.
+#[tauri::command(async)]
 fn refresh_github(state: State<AppState>) -> CmdResult<HashMap<String, Plan>> {
     let (projects, _) = store(&state).load_all().map_err(err)?;
     let mut cache = Cache::load();

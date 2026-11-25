@@ -31,16 +31,38 @@ pub fn user(login: &str) -> Option<GhUser> {
     serde_json::from_str(&gh(&["api", &format!("users/{login}"), "--jq", "{login: .login, avatarUrl: .avatar_url}"])?).ok()
 }
 
-/// Closed / total issues (pull requests excluded) and open pull requests for `owner/name`.
+/// One request that asks GitHub for the four counts, instead of listing every issue and pull
+/// request to count them: a public repo with thousands of issues took minutes that way.
+const PLAN_QUERY: &str = "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { \
+    issues { totalCount } closed: issues(states: CLOSED) { totalCount } \
+    open: pullRequests(states: OPEN) { totalCount } merged: pullRequests(states: MERGED) { totalCount } } }";
+const PLAN_COUNTS: &str = ".data.repository | [.issues.totalCount, .closed.totalCount, .open.totalCount, .merged.totalCount] | @tsv";
+
+/// The four tab-separated counts GitHub answered with: total issues, closed issues, open pull
+/// requests, merged pull requests.
+fn plan_from(counts: &str) -> Option<Plan> {
+    let n: Vec<u32> = counts.split('\t').map(|c| c.trim().parse().ok()).collect::<Option<_>>()?;
+    match n[..] {
+        [total, done, open_prs, merged_prs] => Some(Plan { done, total, open_prs, merged_prs }),
+        _ => None,
+    }
+}
+
+/// Closed / total issues (pull requests excluded), open and merged pull requests for `owner/name`.
 pub fn plan(slug: &str) -> Option<Plan> {
-    let issues = gh(&["api", "--paginate", &format!("repos/{slug}/issues?state=all&per_page=100"), "--jq", ".[] | select(.pull_request == null) | .state"])?;
-    let total = issues.lines().filter(|l| !l.is_empty()).count() as u32;
-    let done = issues.lines().filter(|l| *l == "closed").count() as u32;
-    let open_prs = gh(&["api", &format!("repos/{slug}/pulls?state=open&per_page=100"), "--jq", "length"])
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
-    let merged_prs = gh(&["api", "--paginate", &format!("repos/{slug}/pulls?state=closed&per_page=100"), "--jq", "[.[] | select(.merged_at != null)] | length"])
-        .map(|s| s.lines().filter_map(|l| l.parse::<u32>().ok()).sum())
-        .unwrap_or(0);
-    Some(Plan { done, total, open_prs, merged_prs })
+    let (owner, name) = slug.split_once('/')?;
+    plan_from(&gh(&["api", "graphql", "-f", &format!("query={PLAN_QUERY}"), "-f", &format!("owner={owner}"), "-f", &format!("name={name}"), "--jq", PLAN_COUNTS])?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_four_counts_become_a_plan_and_anything_else_is_refused() {
+        assert_eq!(plan_from("12\t9\t2\t30"), Some(Plan { done: 9, total: 12, open_prs: 2, merged_prs: 30 }));
+        assert_eq!(plan_from("12\t9\t2"), None);
+        assert_eq!(plan_from(""), None);
+        assert_eq!(plan_from("a\tb\tc\td"), None);
+    }
 }

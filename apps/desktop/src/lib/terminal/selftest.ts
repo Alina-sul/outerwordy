@@ -40,12 +40,18 @@ async function check(): Promise<string> {
   const answer = `${MARK}42`;
   // First the data alone: what the shell prints must arrive in the window as bytes.
   let received = "";
+  // A shell that is still running must never be reported as ended.
+  let ended = false;
   const decoder = new TextDecoder();
   await termAttach(term.id, 120, 32, {
     onOutput: (bytes) => (received += decoder.decode(bytes, { stream: true })),
-    onExit: () => {},
+    onExit: () => (ended = true),
   });
   await wait(SETTLE_MS);
+  // A burst too big for one small message comes first: large output takes another road into
+  // the window, and was once misread there as the session ending.
+  await terms.say(term.id, "head -c 9000 /dev/zero | tr '\\0' x; echo");
+  const burst = await seen(() => received, "x".repeat(2000));
   // Only the shell's own output holds the sum's answer; the typed line holds the sum.
   await terms.say(term.id, `echo ${MARK}$((6*7))`);
   const arrived = await seen(() => received, answer);
@@ -54,7 +60,11 @@ async function check(): Promise<string> {
   nav.openProject(term.project, "session");
   const drawn = arrived && (await seen(screen, answer));
   const pane = document.querySelector(".xterm") ? "mounted" : "missing";
+  const covered = document.querySelector(".pane .over") !== null;
   await terms.end(term.id);
+  if (!burst) return "failed: a large burst of output did not arrive whole";
+  if (ended || covered)
+    return `failed: the shell was running but the window ${ended ? "was told" : "shows"} it ended`;
   if (drawn) return "ok: a shell's output arrived and the terminal pane drew it";
   if (arrived)
     return `partly: output arrived, but the pane (${pane}) shows "${screen().slice(-200)}"`;

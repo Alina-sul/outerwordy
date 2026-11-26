@@ -155,6 +155,8 @@ pub fn term_attach(state: State<AppState>, id: String, cols: u16, rows: u16, on_
     std::thread::spawn(move || {
         while let Some(event) = reader.read() {
             let body = match event {
+                // A new session has no scrollback yet; there is nothing to send the window.
+                Event::Output(bytes) if bytes.is_empty() => continue,
                 Event::Output(bytes) => InvokeResponseBody::Raw(bytes),
                 Event::Exit(code) => InvokeResponseBody::Json(format!("{{\"exit\":{code}}}")),
             };

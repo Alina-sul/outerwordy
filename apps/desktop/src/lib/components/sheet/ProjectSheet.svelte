@@ -9,6 +9,7 @@
   import { t, type Key } from "$lib/i18n/index.svelte";
   import AskBar from "../ask/AskBar.svelte";
   import MoveButtons from "../shared/MoveButtons.svelte";
+  import DropProject from "../project/DropProject.svelte";
   import MoveList from "../shared/MoveList.svelte";
   import Sigil from "../shared/Sigil.svelte";
   import SheetNotebook from "./SheetNotebook.svelte";
@@ -93,6 +94,7 @@
 
   <div class="sfoot">
     <span class="mono">{t("sheet.esc")}</span>
+    {#if !nav.viewer}<DropProject project={p} inline />{/if}
     <span class="grow"></span>
     <button class="btn t sm" style="--c:var(--violet)" onclick={() => nav.openProject(p.id)}
       >{t("open.project")}</button

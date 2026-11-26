@@ -38,6 +38,23 @@ export const termStart = (project: string, kind: TermKind, options: StartOptions
     : mock.termStart(project, kind, options);
 
 /**
+ * The bytes in a channel message. The shell hands them over as a buffer, a typed array or a
+ * plain list of numbers depending on their size, and an empty one may be none of those.
+ */
+function bytesOf(message: unknown): Uint8Array | null {
+  if (message instanceof ArrayBuffer) return new Uint8Array(message);
+  if (ArrayBuffer.isView(message))
+    return new Uint8Array(message.buffer, message.byteOffset, message.byteLength);
+  return Array.isArray(message) ? Uint8Array.from(message as number[]) : null;
+}
+
+/** Only a message that names an exit code ends a session; anything else unreadable is dropped. */
+const isExit = (message: unknown): message is { exit: number } =>
+  typeof message === "object" &&
+  message !== null &&
+  typeof (message as { exit?: unknown }).exit === "number";
+
+/**
  * Connects to a terminal and streams its output, starting with the recent scrollback. A session
  * whose program is gone is started again first. Call `termDetach` when it leaves the screen.
  */
@@ -48,10 +65,11 @@ export async function termAttach(
   handlers: TermHandlers,
 ): Promise<void> {
   if (!native) return mock.termAttach(id, handlers);
-  const onEvent = new Channel<ArrayBuffer | { exit: number }>();
+  const onEvent = new Channel<unknown>();
   onEvent.onmessage = (message) => {
-    if (message instanceof ArrayBuffer) handlers.onOutput(new Uint8Array(message));
-    else handlers.onExit(message.exit);
+    const bytes = bytesOf(message);
+    if (bytes) handlers.onOutput(bytes);
+    else if (isExit(message)) handlers.onExit(message.exit);
   };
   await invoke<void>("term_attach", { id, cols, rows, onEvent });
 }

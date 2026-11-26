@@ -29,9 +29,11 @@ export const en = {
   "next.none": "no next step yet",
   "waiting.edit": "Waiting on what?",
   "waiting.clear": "clear",
-  archive: "drop",
+  archive: "Remove app",
+  "archive.yes": "Yes, remove it",
+  "archive.keep": "Keep it",
   "archive.confirm":
-    "Drop this project? It disappears from the field but stays in the repo history.",
+    "Remove this app from Outerwordy, for both of you? Its folder and code are not touched.",
   plan: "plan",
   "plan.none": "no plan linked yet",
   sessions: "sessions",

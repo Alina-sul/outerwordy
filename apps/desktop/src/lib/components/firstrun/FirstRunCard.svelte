@@ -20,7 +20,7 @@
   });
 
   function done() {
-    if (field.config) void field.saveConfig({ ...field.config, firstRunDone: true });
+    void field.saveConfig({ firstRunDone: true });
   }
 </script>
 

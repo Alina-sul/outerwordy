@@ -144,7 +144,7 @@ class FieldStore {
     this.config = { ...this.config, textScale };
     this.applyLook(textScale, this.config.contrast);
     try {
-      await api.saveConfig(this.config);
+      await api.saveConfig({ textScale });
     } catch (e) {
       this.say(String(e));
     }
@@ -155,10 +155,10 @@ class FieldStore {
     if (this.config) void this.zoomTo(this.config.textScale + step);
   }
 
-  /** Stores the settings and applies them. */
-  async saveConfig(c: Config): Promise<void> {
+  /** Stores the settings named in the patch, leaving the others as they are, and applies them. */
+  async saveConfig(patch: Partial<Config>): Promise<void> {
     try {
-      this.config = await api.saveConfig(c);
+      this.config = await api.saveConfig(patch);
       this.applyConfig(this.config);
       this.say(i18n.t("saved"));
     } catch (e) {

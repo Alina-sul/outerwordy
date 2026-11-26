@@ -23,7 +23,6 @@ export async function applyHash(): Promise<void> {
   const theme = oneOf(THEMES, q.get("theme"));
   if (field.config && (lang || theme)) {
     await field.saveConfig({
-      ...field.config,
       lang: lang ?? field.config.lang,
       theme: theme ?? field.config.theme,
     });

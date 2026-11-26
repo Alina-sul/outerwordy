@@ -131,7 +131,8 @@ export const loadField = async (): Promise<Field> => ({
 export const loadReview = async (): Promise<ReviewItem[]> => [
   { id: "synth-lab", kind: "stale-block", days: 23 },
 ];
-export const saveConfig = async (c: Config): Promise<Config> => Object.assign(data.config, c);
+export const saveConfig = async (c: Partial<Config>): Promise<Config> =>
+  Object.assign(data.config, c);
 export const syncNow = async (): Promise<SyncReport> => ok;
 export const continueInTerminal = async (): Promise<void> => {};
 export const refreshGithub = async (): Promise<Record<string, Plan>> => data.plans;

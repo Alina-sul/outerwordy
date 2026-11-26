@@ -37,6 +37,17 @@ async function check(): Promise<string> {
     errors.push(`${view.project.id}: ${terms.error}`);
   }
   if (!term) return `failed: no shell started (${errors.join("; ") || "no local folders"})`;
+  const shell = term;
+  // Ended on every way out, so a failed run never leaves its shell in the person's sessions.
+  try {
+    return await probe(shell);
+  } finally {
+    await terms.end(shell.id);
+  }
+}
+
+/** Types into the shell and reads the answer back, first as bytes and then off the pane. */
+async function probe(term: Term): Promise<string> {
   const answer = `${MARK}42`;
   // First the data alone: what the shell prints must arrive in the window as bytes.
   let received = "";
@@ -61,7 +72,6 @@ async function check(): Promise<string> {
   const drawn = arrived && (await seen(screen, answer));
   const pane = document.querySelector(".xterm") ? "mounted" : "missing";
   const covered = document.querySelector(".pane .over") !== null;
-  await terms.end(term.id);
   if (!burst) return "failed: a large burst of output did not arrive whole";
   if (ended || covered)
     return `failed: the shell was running but the window ${ended ? "was told" : "shows"} it ended`;

@@ -84,10 +84,44 @@ impl Config {
         Ok(config)
     }
 
+    /// This config with the named fields replaced. Fields the patch leaves out keep their value,
+    /// and a value of the wrong shape is refused instead of saved.
+    pub fn patched(&self, patch: &serde_json::Map<String, serde_json::Value>) -> Result<Config> {
+        let mut whole = serde_json::to_value(self)?;
+        if let Some(fields) = whole.as_object_mut() {
+            fields.extend(patch.clone());
+        }
+        Ok(serde_json::from_value(whole)?)
+    }
+
+    /// Changes only the named fields of the config on disk and returns the result. Every writer
+    /// goes through the file as it is now, so a window holding an older copy cannot undo a
+    /// setting it never touched.
+    pub fn update(patch: &serde_json::Map<String, serde_json::Value>) -> Result<Config> {
+        let config = Self::load()?.patched(patch)?;
+        config.save()?;
+        Ok(config)
+    }
+
     pub fn save(&self) -> Result<()> {
         let path = Self::path();
         fs::create_dir_all(path.parent().unwrap())?;
         fs::write(path, serde_json::to_string_pretty(self)?)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_patch_changes_only_the_fields_it_names() {
+        let before = Config { first_run_done: true, text_scale: 1.6, ..Config::default() };
+        let patch = serde_json::json!({ "textScale": 1.2 });
+        let after = before.patched(patch.as_object().unwrap()).unwrap();
+        assert!(after.first_run_done && (after.text_scale - 1.2).abs() < 1e-6);
+        let wrong = serde_json::json!({ "textScale": "big" });
+        assert!(before.patched(wrong.as_object().unwrap()).is_err());
     }
 }

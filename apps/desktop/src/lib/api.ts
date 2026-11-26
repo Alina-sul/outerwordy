@@ -35,8 +35,9 @@ export const continueInTerminal = (id: string, session?: string) =>
   native
     ? invoke<void>("continue_in_terminal", { id, session: session ?? null })
     : mock.continueInTerminal();
-export const saveConfig = (config: Config) =>
-  native ? invoke<Config>("save_config", { config }) : mock.saveConfig(config);
+/** Changes the named settings only and returns them all, as they now are on disk. */
+export const saveConfig = (patch: Partial<Config>) =>
+  native ? invoke<Config>("save_config", { patch }) : mock.saveConfig(patch);
 /** Scales the whole window the way a browser's zoom does. A plain browser scales the page. */
 export const setZoom = (scale: number): Promise<void> => {
   if (native) return getCurrentWebview().setZoom(scale);

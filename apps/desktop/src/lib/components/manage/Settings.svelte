@@ -8,7 +8,7 @@
   import { sigilPreview } from "$lib/species";
 
   const cfg = $derived(field.config);
-  const save = (patch: Partial<Config>) => cfg && field.saveConfig({ ...cfg, ...patch });
+  const save = (patch: Partial<Config>) => field.saveConfig(patch);
   const themes: Theme[] = ["auto", "dark", "light"];
   const terminals: Terminal[] = ["terminal", "iterm", "ghostty"];
   /** The folders typed into one box, comma between them. */

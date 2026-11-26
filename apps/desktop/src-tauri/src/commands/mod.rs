@@ -180,6 +180,10 @@ fn view(p: Project, ctx: &Ctx) -> ProjectView {
 
 #[tauri::command(async)]
 fn load_field(state: State<AppState>) -> CmdResult<Field> {
+    // The file is the truth: the `ow` command or a second window may have changed it since.
+    if let (Ok(fresh), Ok(mut held)) = (Config::load(), state.config.lock()) {
+        *held = fresh;
+    }
     let cfg = config(&state);
     let store = Store::open(&cfg.data_dir);
     store.init().map_err(err)?;
@@ -329,11 +333,13 @@ fn add_candidate(state: State<AppState>, path: String) -> CmdResult<ApplyResult>
 
 #[tauri::command]
 fn exclude_path(state: State<AppState>, path: String) -> CmdResult<Config> {
-    let mut cfg = config(&state);
-    if !cfg.excluded_paths.contains(&path) {
-        cfg.excluded_paths.push(path);
+    let mut excluded = Config::load().map_err(err)?.excluded_paths;
+    if !excluded.contains(&path) {
+        excluded.push(path);
     }
-    save_config(state, cfg)
+    let mut patch = serde_json::Map::new();
+    patch.insert("excludedPaths".into(), serde_json::json!(excluded));
+    save_config(state, patch)
 }
 
 #[tauri::command]
@@ -359,8 +365,8 @@ fn reveal(path: String) -> CmdResult<()> {
 }
 
 #[tauri::command]
-fn save_config(state: State<AppState>, config: Config) -> CmdResult<Config> {
-    config.save().map_err(err)?;
+fn save_config(state: State<AppState>, patch: serde_json::Map<String, serde_json::Value>) -> CmdResult<Config> {
+    let config = Config::update(&patch).map_err(err)?;
     *state.config.lock().map_err(err)? = config.clone();
     Ok(config)
 }

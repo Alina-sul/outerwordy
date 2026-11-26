@@ -75,6 +75,10 @@ export const FIELD_REFRESH_MS = 60_000;
 export const GITHUB_REFRESH_MS = 10 * 60_000;
 export const UPDATE_CHECK_MS = 30 * 60_000;
 /** The Coach reads the prompt history again a few times a day; habits change slowly. */
+/** ⌘+ and ⌘− move the window's zoom by this much, between these two ends. */
+export const TEXT_STEP = 0.1;
+export const TEXT_MIN = 0.7;
+export const TEXT_MAX = 2.4;
 export const COACH_REFRESH_MS = 6 * 60 * 60_000;
 /** How many projects Claude assesses at the same time on a first run. */
 export const ASSESS_AT_ONCE = 3;

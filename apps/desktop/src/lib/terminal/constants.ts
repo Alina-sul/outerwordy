@@ -36,3 +36,6 @@ export const TERMINAL_FONT_SIZE = 12.5;
 export const TERMINAL_BACKGROUND = "#04061a";
 export const TERMINAL_FOREGROUND = "#dfe4ff";
 export const TERMINAL_SCROLLBACK = 5000;
+/** Claude sessions started outside this window are offered while this recent, at most this many. */
+export const OUTSIDE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+export const OUTSIDE_MAX = 8;

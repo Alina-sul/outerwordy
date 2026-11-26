@@ -877,16 +877,6 @@ kbd {
   --fg2: #2c3463;
   --fg3: #4b5384;
 }
-/* text-size presets: the whole window scales in fixed steps */
-:root[data-text="m"] {
-  zoom: 1.15;
-}
-:root[data-text="l"] {
-  zoom: 1.3;
-}
-:root[data-text="xl"] {
-  zoom: 1.8;
-}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

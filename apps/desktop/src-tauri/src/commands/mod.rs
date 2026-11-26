@@ -114,6 +114,16 @@ struct Ctx<'a> {
     me: Option<&'a str>,
 }
 
+/// Runs `f` over every item at once, one thread each, and keeps their order. For work that waits
+/// on `git`: a dozen projects asked one after another is what made the window slow to fill.
+fn together<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync) -> Vec<R> {
+    std::thread::scope(|scope| {
+        let f = &f;
+        let jobs: Vec<_> = items.into_iter().map(|item| scope.spawn(move || f(item))).collect();
+        jobs.into_iter().map(|job| job.join().expect("a worker thread panicked")).collect()
+    })
+}
+
 fn view(p: Project, ctx: &Ctx) -> ProjectView {
     let sessions: Vec<Session> = p.local_path.as_deref().map(|lp| ctx.scanner.sessions_for(lp, ctx.running)).unwrap_or_default();
     let last_session_at = sessions.first().map(|s| s.last_at);
@@ -188,7 +198,7 @@ fn load_field(state: State<AppState>) -> CmdResult<Field> {
     });
     let presence_all = presence::read_all(store.root());
     let ctx = Ctx { store: &store, scanner: &scanner, running: &running, cache: &cache, presence: &presence_all, me: me.as_ref().map(|m| m.login.as_str()) };
-    let views: Vec<ProjectView> = projects.into_iter().filter(|p| !p.archived).map(|p| view(p, &ctx)).collect();
+    let views = together(projects.into_iter().filter(|p| !p.archived).collect(), |p| view(p, &ctx));
 
     // Everyone named on any project, with avatars when GitHub knows them.
     let mut logins: Vec<String> = views.iter().flat_map(|v| std::iter::once(v.project.owner.clone()).chain(v.project.collaborators.clone())).collect();
@@ -355,7 +365,7 @@ fn save_config(state: State<AppState>, config: Config) -> CmdResult<Config> {
     Ok(config)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn review(state: State<AppState>) -> CmdResult<Vec<ReviewItem>> {
     let (projects, _) = store(&state).load_all().map_err(err)?;
     let scanner = SessionScanner::default();

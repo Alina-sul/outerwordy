@@ -10,6 +10,7 @@
   import StatePill from "../terminal/StatePill.svelte";
   import TermPane from "../terminal/TermPane.svelte";
   import NotesPane from "./NotesPane.svelte";
+  import OutsideSessions from "./OutsideSessions.svelte";
   import SessionRow from "./SessionRow.svelte";
 
   // Grouped by what each session needs from the person, most urgent first.
@@ -53,6 +54,7 @@
     <button class="btn big" onclick={() => (nav.overlay = "new")}
       >{t("new.button")} <kbd>⌘N</kbd></button
     >
+    <div class="outside"><OutsideSessions /></div>
   </div>
 {:else}
   <div class="sx">
@@ -74,6 +76,7 @@
           </div>
         {/if}
       {/each}
+      <OutsideSessions />
       <button class="btn ghost new" onclick={() => (nav.overlay = "new")}
         >+ {t("new.button")} <kbd>⌘N</kbd></button
       >
@@ -234,6 +237,9 @@
     gap: 14px;
     text-align: center;
     padding: 24px;
+  }
+  .outside {
+    inline-size: min(100%, 420px);
   }
   .empty p {
     color: var(--fg2);

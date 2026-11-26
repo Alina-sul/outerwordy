@@ -1,3 +1,4 @@
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
@@ -36,6 +37,12 @@ export const continueInTerminal = (id: string, session?: string) =>
     : mock.continueInTerminal();
 export const saveConfig = (config: Config) =>
   native ? invoke<Config>("save_config", { config }) : mock.saveConfig(config);
+/** Scales the whole window the way a browser's zoom does. A plain browser scales the page. */
+export const setZoom = (scale: number): Promise<void> => {
+  if (native) return getCurrentWebview().setZoom(scale);
+  document.documentElement.style.zoom = String(scale);
+  return Promise.resolve();
+};
 export const loadReview = () => (native ? invoke<ReviewItem[]>("review") : mock.loadReview());
 export const refreshGithub = () =>
   native ? invoke<Record<string, Plan>>("refresh_github") : mock.refreshGithub();

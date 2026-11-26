@@ -67,6 +67,10 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
 - **Session notes are a contract with Claude.** `crates/core/src/notes.rs` holds the file's shape
   and the instruction appended to every session's system prompt; Compact, Fresh start and the
   Notes tab all rely on that shape. Change them together.
+- **Text size is the webview's zoom** (`setZoom` in `lib/api.ts`), never CSS `zoom`: ⌘+ / ⌘− / ⌘0
+  and the Settings presets all write `textScale`. The top bar must stay one row at any zoom.
+- **Claude's own sessions show too.** The rail's "Started in Claude" group lists recent sessions
+  from `~/.claude/projects` that are not open here; a click resumes one in the pane.
 - **Only reading buttons under the terminal.** The terminal is the real Claude Code; anything the
   person can type there does not get a button. Compact and Fresh start are the exception because
   the app knows when they are due (`advice` in `lib/terminal/describe.ts`).

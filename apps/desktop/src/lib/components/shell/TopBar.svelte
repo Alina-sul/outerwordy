@@ -36,7 +36,7 @@
   {#if screen === "today" && me && others.length}
     <span class="seg" role="group" aria-label={t("top.viewer")}>
       <button class:on={!nav.viewer} aria-pressed={!nav.viewer} onclick={() => nav.viewDay(null)}>
-        <Avatar login={me.login} size={16} />{t("top.me")}
+        <Avatar login={me.login} size={16} /><span class="lbl">{t("top.me")}</span>
       </button>
       {#each others as other (other.login)}
         <button
@@ -44,8 +44,9 @@
           aria-pressed={nav.viewer === other.login}
           onclick={() => nav.viewDay(other.login)}
         >
-          <Avatar login={other.login} size={16} live={!!other.onProject} /><bdi dir="ltr"
-            >{other.login}</bdi
+          <Avatar login={other.login} size={16} live={!!other.onProject} /><bdi
+            class="lbl"
+            dir="ltr">{other.login}</bdi
           >
         </button>
       {/each}
@@ -72,7 +73,7 @@
     </button>
   {/if}
   <button class="btn sm" aria-label={t("new.button")} onclick={() => (nav.overlay = "new")}
-    >+ {t("new.button")} <kbd>⌘N</kbd></button
+    >+ <span class="lbl">{t("new.button")}</span> <kbd>⌘N</kbd></button
   >
   <Bell />
   <MoreMenu />
@@ -87,6 +88,40 @@
     padding-inline: 84px 14px;
     border-bottom: 1px solid var(--line);
     min-width: 0;
+    /* One row at any zoom: nothing wraps, and the screen names give way first. */
+    white-space: nowrap;
+  }
+  .top > :global(*) {
+    flex: none;
+  }
+  .top > .tabs {
+    flex: 0 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .top > .grow {
+    flex: 1 1 0;
+  }
+  .top :global(.seg) {
+    flex-wrap: nowrap;
+  }
+  /* A zoomed-in or narrow window keeps the controls and drops their words. */
+  @media (max-width: 900px) {
+    .wm,
+    .top kbd {
+      display: none;
+    }
+  }
+  @media (max-width: 720px) {
+    .top {
+      gap: 8px;
+    }
+    .top .lbl {
+      display: none;
+    }
+    .tabs button {
+      padding-inline: 9px;
+    }
   }
   .wm {
     font-family: "Silkscreen", ui-monospace, monospace;

@@ -1,3 +1,4 @@
+import { TEXT_STEP } from "$lib/constants";
 import { field } from "$lib/stores/field.svelte";
 import { nav, NUMBERED_SCREENS } from "$lib/stores/nav.svelte";
 import { terms } from "$lib/stores/terms.svelte";
@@ -40,6 +41,20 @@ function command(e: KeyboardEvent): boolean {
     void field.continueInTerminal(open.project.id, open.sessions[0]?.id);
   else return false;
   return true;
+}
+
+/**
+ * ⌘+ and ⌘− zoom the whole window, ⌘0 puts it back. Heard before anything else gets the key, so
+ * they work inside the terminal too.
+ */
+export function handleZoom(e: KeyboardEvent): void {
+  if (!e.metaKey) return;
+  if (e.key === "=" || e.key === "+") field.zoomBy(TEXT_STEP);
+  else if (e.key === "-") field.zoomBy(-TEXT_STEP);
+  else if (e.key === "0") void field.zoomTo(1);
+  else return;
+  e.preventDefault();
+  e.stopPropagation();
 }
 
 /** The window's keyboard shortcuts. Screens with their own keys listen for themselves. */

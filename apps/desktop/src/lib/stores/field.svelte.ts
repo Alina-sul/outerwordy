@@ -1,5 +1,5 @@
 import * as api from "$lib/api";
-import { NEW_MOVE_KIND, NEW_MOVE_SIZE, TOAST_MS } from "$lib/constants";
+import { NEW_MOVE_KIND, NEW_MOVE_SIZE, TEXT_MAX, TEXT_MIN, TOAST_MS } from "$lib/constants";
 import { isolate } from "$lib/format";
 import { i18n } from "$lib/i18n/index.svelte";
 import { nav } from "$lib/stores/nav.svelte";
@@ -110,6 +110,8 @@ class FieldStore {
       this.presence = f.presence;
       this.today = f.today;
       this.applyConfig(f.config);
+      // The window is usable from here; the review list is only read on its own screen.
+      this.loading = false;
       this.review = await api.loadReview();
     } catch (e) {
       this.say(String(e));
@@ -126,14 +128,31 @@ class FieldStore {
     this.applyLook(c.textScale, c.contrast);
   }
 
-  /** Text size and quiet-text brightness are fixed presets, set as attributes the CSS keys on. */
+  /** Text size zooms the whole window; quiet-text brightness is a preset the CSS keys on. */
   applyLook(textScale: number, contrast: number): void {
-    const root = document.documentElement;
-    root.setAttribute(
-      "data-text",
-      textScale >= 1.8 ? "xl" : textScale >= 1.3 ? "l" : textScale >= 1.15 ? "m" : "s",
+    void api.setZoom(textScale);
+    document.documentElement.setAttribute(
+      "data-quiet",
+      contrast >= 80 ? "bright" : contrast >= 50 ? "normal" : "dim",
     );
-    root.setAttribute("data-quiet", contrast >= 80 ? "bright" : contrast >= 50 ? "normal" : "dim");
+  }
+
+  /** Zooms the window to `scale`, within what stays usable, and remembers it without a toast. */
+  async zoomTo(scale: number): Promise<void> {
+    if (!this.config) return;
+    const textScale = Math.round(Math.min(TEXT_MAX, Math.max(TEXT_MIN, scale)) * 100) / 100;
+    this.config = { ...this.config, textScale };
+    this.applyLook(textScale, this.config.contrast);
+    try {
+      await api.saveConfig(this.config);
+    } catch (e) {
+      this.say(String(e));
+    }
+  }
+
+  /** One step bigger or smaller than the window is now. */
+  zoomBy(step: number): void {
+    if (this.config) void this.zoomTo(this.config.textScale + step);
   }
 
   /** Stores the settings and applies them. */

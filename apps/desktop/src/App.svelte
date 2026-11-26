@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { startBackground } from "$lib/background";
-  import { handleKey } from "$lib/shortcuts";
+  import { handleKey, handleZoom } from "$lib/shortcuts";
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
   import { t } from "$lib/i18n/index.svelte";
@@ -26,7 +26,7 @@
   onMount(startBackground);
 </script>
 
-<svelte:window onkeydown={handleKey} />
+<svelte:window onkeydown={handleKey} onkeydowncapture={handleZoom} />
 
 <div class="app">
   <TopBar />

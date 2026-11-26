@@ -157,7 +157,7 @@ export const en = {
   // shell
   "nav.today": "Today",
   "nav.field": "Apps",
-  "nav.coach": "Coach",
+  "nav.coach": "Optimize Claude",
   "nav.more": "More",
   "nav.hatchery": "Hatchery",
   "nav.sections": "Sections",
@@ -445,6 +445,9 @@ export const en = {
   // sessions screen, bell, notes, coach (0.6)
   "sessions.ready": "Ready to try",
   "sessions.resting": "Resting",
+  "sessions.outside": "Started in Claude",
+  "sessions.outside.open": "{ago} ago · bring it here",
+  "sessions.outside.running": "open in another window",
   "sessions.empty.sub":
     "A session is a real Claude terminal in one app's folder. Type what you want, or paste a spec.",
   "sessions.noGoal": "Claude session",
@@ -462,6 +465,8 @@ export const en = {
   "new.start": "Start",
   "new.noApps": "No app has a folder on this Mac yet. Add one under More → Discover.",
   "new.pickApp": "Pick the app first.",
+  "new.search": "Search apps",
+  "new.none": "No app has that name.",
   "memory.fresh": "Fresh start",
   "memory.light": "light",
   "memory.long": "getting long",
@@ -482,7 +487,7 @@ export const en = {
   "alert.question": "Question for you",
   "alert.ready": "Ready to try",
   "alert.long": "Getting long",
-  "alert.coach": "Coach has suggestions",
+  "alert.coach": "Ways to optimize Claude",
   "alert.coach.sub": "{n} to look at",
   "alert.long.sub": "{k}k · compact at the next pause",
   "coach.sub": "what is worth setting up in Claude, from how you actually work",

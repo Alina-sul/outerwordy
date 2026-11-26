@@ -39,3 +39,5 @@ export const TERMINAL_SCROLLBACK = 5000;
 /** Claude sessions started outside this window are offered while this recent, at most this many. */
 export const OUTSIDE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 export const OUTSIDE_MAX = 8;
+/** How often Claude's agents list is read again. */
+export const AGENTS_REFRESH_MS = 5000;

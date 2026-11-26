@@ -3,7 +3,7 @@
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
   import { terms } from "$lib/stores/terms.svelte";
-  import { activityOf, advice } from "$lib/terminal/describe";
+  import { advice } from "$lib/terminal/describe";
   import type { Mood, Term } from "$lib/terminal/types";
   import Monster from "../shared/Monster.svelte";
   import MemoryMeter from "../terminal/MemoryMeter.svelte";
@@ -24,7 +24,7 @@
   let tab = $state<Tab>("claude");
 
   function moodOf(term: Term): Mood {
-    const activity = activityOf(term);
+    const activity = terms.activity(term);
     if (activity === "needs" || activity === "running") return activity;
     return terms.ready(term) ? "ready" : "resting";
   }
@@ -103,13 +103,16 @@
           aria-selected={tab === "claude"}
           onclick={() => (tab = "claude")}>{t("sessions.tab.claude")}</button
         >
-        <button
-          class="tab"
-          class:on={tab === "notes"}
-          role="tab"
-          aria-selected={tab === "notes"}
-          onclick={() => (tab = "notes")}>{t("sessions.tab.notes")}</button
-        >
+        <!-- Notes belong to sessions started here; an agent from Claude's list has none. -->
+        {#if shown.kind === "claude"}
+          <button
+            class="tab"
+            class:on={tab === "notes"}
+            role="tab"
+            aria-selected={tab === "notes"}
+            onclick={() => (tab = "notes")}>{t("sessions.tab.notes")}</button
+          >
+        {/if}
         <span class="tools">
           <StatePill term={shown} />
           {#if view}
@@ -117,14 +120,16 @@
               >{t("sessions.app")}</button
             >
           {/if}
-          <button class="btn quiet sm" onclick={() => terms.end(shown.id)}>{t("term.end")}</button>
+          <button class="btn quiet sm" onclick={() => terms.end(shown.id)}
+            >{t(shown.kind === "agent" ? "term.letGo" : "term.end")}</button
+          >
         </span>
       </div>
       <!-- The terminal stays mounted behind the notes, so switching tabs never reconnects it. -->
       <div class="pane" class:hidden={tab !== "claude"}>
         {#key shown.id}<TermPane term={shown} fill />{/key}
       </div>
-      {#if tab === "notes"}
+      {#if tab === "notes" && shown.kind === "claude"}
         <div class="pane">
           {#key shown.id}<NotesPane id={shown.id} />{/key}
         </div>

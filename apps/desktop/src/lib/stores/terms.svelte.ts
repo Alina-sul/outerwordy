@@ -2,7 +2,7 @@ import * as api from "$lib/terminal/api";
 import { COMPACT_COMMAND, FRESH_PROMPT, KEY_ENTER } from "$lib/terminal/constants";
 import { activityOf, needLine } from "$lib/terminal/describe";
 import { t } from "$lib/i18n/index.svelte";
-import type { StartOptions, Term, TermKind } from "$lib/terminal/types";
+import type { Activity, Agent, StartOptions, Term, TermKind } from "$lib/terminal/types";
 import type { Move } from "$lib/types";
 
 /** Activity ranks for picking the session that most deserves the screen. */
@@ -11,6 +11,8 @@ const URGENCY = { needs: 0, running: 1, idle: 2, ended: 3 } as const;
 /** The terminals this Mac has open and what each Claude session is doing. */
 class TermStore {
   list = $state<Term[]>([]);
+  /** Claude's own agents on this Mac, as its agents view lists them. */
+  agents = $state<Agent[]>([]);
   /** The last failure, for the caller to show; cleared by the next success. */
   error = $state<string | null>(null);
   /** The session each project's Session tab was last pointed at. */
@@ -54,6 +56,34 @@ class TermStore {
   async load(): Promise<void> {
     await this.attempt(async () => {
       this.list = await api.termList();
+    });
+  }
+
+  /** Reads Claude's agents list again. A failed read keeps the last one. */
+  async loadAgents(): Promise<void> {
+    try {
+      this.agents = await api.agentsList();
+    } catch {
+      // Claude's list could not be read this time; the next read tries again.
+    }
+  }
+
+  /**
+   * What a session is doing. A Claude session started here reports through its hooks; an agent
+   * opened from Claude's list has none, so Claude's own word for it is used.
+   */
+  activity(term: Term): Activity {
+    if (term.kind !== "agent") return activityOf(term);
+    const state = this.agents.find((a) => a.id === term.id)?.state;
+    return state === "blocked" ? "needs" : state === "working" ? "running" : "idle";
+  }
+
+  /** Opens one of Claude's background agents in a terminal here; `null` when it could not. */
+  async openAgent(id: string): Promise<Term | null> {
+    return this.attempt(async () => {
+      const term = await api.agentOpen(id);
+      if (!this.byId(term.id)) this.list = [...this.list, term];
+      return term;
     });
   }
 

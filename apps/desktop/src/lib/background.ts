@@ -11,6 +11,7 @@ import { coach } from "$lib/stores/coach.svelte";
 import { field } from "$lib/stores/field.svelte";
 import { nav } from "$lib/stores/nav.svelte";
 import { terms } from "$lib/stores/terms.svelte";
+import { AGENTS_REFRESH_MS } from "$lib/terminal/constants";
 import { selfTest } from "$lib/terminal/selftest";
 
 /**
@@ -30,6 +31,7 @@ export function startBackground(): () => void {
   void field.checkUpdate();
   alerts.start();
   void terms.watch();
+  void terms.loadAgents();
   void coach.load();
 
   const timers = [
@@ -37,6 +39,7 @@ export function startBackground(): () => void {
     setInterval(() => field.refreshGithub(), GITHUB_REFRESH_MS),
     setInterval(() => field.checkUpdate(), UPDATE_CHECK_MS),
     setInterval(() => coach.load(), COACH_REFRESH_MS),
+    setInterval(() => terms.loadAgents(), AGENTS_REFRESH_MS),
   ];
   const onFocus = () => field.load();
   window.addEventListener("focus", onFocus);

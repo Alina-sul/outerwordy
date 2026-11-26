@@ -5,6 +5,7 @@
 //! merges patches from ChatGPT or Claude, grows the pixel creature for each project and reads
 //! Claude Code session transcripts from the local machine.
 
+pub mod agents;
 pub mod ask;
 pub mod cache;
 pub mod coach;

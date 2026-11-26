@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use chrono::Utc;
+use ow_core::agents::{self, Agent, AgentKind};
 use ow_core::session_state::{self, SessionState};
 use ow_core::terms::{self, Term, TermKind};
 use ow_core::{notes, repo, Store};
@@ -98,6 +99,34 @@ pub fn term_start(state: State<AppState>, project: String, kind: TermKind, promp
     // A conversation that is already open in a terminal is shown, not started twice.
     if !ow_pty::alive(&terms::sock_path(&term.id)) {
         start_host(&term, resuming, prompt.as_deref())?;
+    }
+    terms::add(&terms::registry_path(), term.clone()).map_err(err)?;
+    Ok(view(term))
+}
+
+/// Claude's agents on this Mac, each with the project whose folder it works in.
+#[tauri::command(async)]
+pub fn agents_list(state: State<AppState>) -> Vec<Agent> {
+    let (projects, _) = Store::open(config(&state).data_dir).load_all().unwrap_or_default();
+    let folders: Vec<(String, PathBuf)> = projects.into_iter().filter_map(|p| Some((p.id, repo::expand_home(&p.local_path?)))).collect();
+    let mut found = agents::list();
+    for agent in &mut found {
+        agent.project = agents::project_for(&agent.cwd, folders.iter().map(|(id, folder)| (id.as_str(), folder.as_path())));
+    }
+    found
+}
+
+/// Opens one of Claude's background agents in a terminal here. The id must be one Claude lists
+/// right now, which also keeps anything else out of the command line.
+#[tauri::command(async)]
+pub fn agent_open(state: State<AppState>, id: String) -> CmdResult<TermView> {
+    let agent = agents_list(state)
+        .into_iter()
+        .find(|a| a.kind == AgentKind::Background && a.id.as_deref() == Some(id.as_str()))
+        .ok_or("Claude is no longer running that agent")?;
+    let term = Term { id, project: agent.project.unwrap_or_default(), kind: TermKind::Agent, cwd: agent.cwd, created_at: Utc::now(), move_id: None, goal: agent.name };
+    if !ow_pty::alive(&terms::sock_path(&term.id)) {
+        start_host(&term, false, None)?;
     }
     terms::add(&terms::registry_path(), term.clone()).map_err(err)?;
     Ok(view(term))

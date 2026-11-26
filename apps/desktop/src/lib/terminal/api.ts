@@ -2,6 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as mock from "./mock";
 import type {
+  Agent,
   AskMode,
   AskReply,
   DigestKind,
@@ -67,6 +68,13 @@ export const termDetach = (id: string) =>
   native ? invoke<void>("term_detach", { id }) : mock.termDetach(id);
 
 /** Ends the program and forgets the terminal. */
+/** Claude's own agents running on this Mac. A plain browser has none. */
+export const agentsList = () => (native ? invoke<Agent[]>("agents_list") : Promise.resolve([]));
+
+/** Opens one of Claude's background agents in a terminal here. */
+export const agentOpen = (id: string) =>
+  native ? invoke<Term>("agent_open", { id }) : Promise.reject(new Error("no agents here"));
+
 export const termEnd = (id: string) =>
   native ? invoke<void>("term_end", { id }) : mock.termEnd(id);
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n/index.svelte";
-  import { ACTIVITY_COLOR, ACTIVITY_LABEL, activityOf, needLine } from "$lib/terminal/describe";
+  import { terms } from "$lib/stores/terms.svelte";
+  import { ACTIVITY_COLOR, ACTIVITY_LABEL, needLine } from "$lib/terminal/describe";
   import type { Term } from "$lib/terminal/types";
 
   interface Props {
@@ -9,7 +10,7 @@
     dotOnly?: boolean;
   }
   let { term, dotOnly = false }: Props = $props();
-  const activity = $derived(activityOf(term));
+  const activity = $derived(terms.activity(term));
   const detail = $derived(
     needLine(term) || (activity === "running" ? (term.state?.tool ?? "") : ""),
   );

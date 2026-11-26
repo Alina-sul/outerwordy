@@ -3,7 +3,20 @@
 
 import type { Preview } from "$lib/types";
 
-export type TermKind = "claude" | "shell";
+export type TermKind = "claude" | "shell" | "agent";
+
+/** One session Claude Code is running on this Mac, from its own agents list. */
+export interface Agent {
+  /** The short id it is opened with; only a background agent has one. */
+  id: string | null;
+  sessionId: string | null;
+  name: string | null;
+  cwd: string;
+  kind: "background" | "interactive";
+  state: "working" | "blocked" | "resting";
+  /** The app whose folder it works in, when it is one of the apps here. */
+  project: string | null;
+}
 export type Activity = "idle" | "running" | "needs" | "ended";
 /** What a waiting session wants from the person. */
 export type NeedKind = "plan" | "question" | "permission" | "notice";

@@ -15,6 +15,9 @@ use crate::Result;
 pub enum TermKind {
     Claude,
     Shell,
+    /// One of Claude's own background agents, opened here with `claude attach`. Its id is the
+    /// agent's short id, and ending the terminal only lets go of it: the agent runs on.
+    Agent,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +82,7 @@ pub fn remove(path: &Path, id: &str) -> Result<()> {
 pub fn argv(term: &Term, ow: &Path, shell: &str, resume: bool, prompt: Option<&str>) -> Vec<String> {
     match term.kind {
         TermKind::Shell => vec![shell.to_owned(), "-l".to_owned()],
+        TermKind::Agent => vec!["claude".to_owned(), "attach".to_owned(), term.id.clone()],
         TermKind::Claude => {
             let notes = crate::notes::root();
             let mut argv = vec!["claude".to_owned(), if resume { "--resume" } else { "--session-id" }.to_owned(), term.id.clone()];
@@ -124,5 +128,6 @@ mod tests {
         let again = argv(&term("id-1", TermKind::Claude), ow, "/bin/zsh", true, None);
         assert_eq!((again[1].as_str(), again.len()), ("--resume", 9));
         assert_eq!(argv(&term("s", TermKind::Shell), ow, "/bin/zsh", false, Some("ignored")), ["/bin/zsh", "-l"]);
+        assert_eq!(argv(&term("0fb3", TermKind::Agent), ow, "/bin/zsh", true, None), ["claude", "attach", "0fb3"]);
     }
 }

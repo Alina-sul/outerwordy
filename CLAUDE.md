@@ -69,8 +69,11 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
   Notes tab all rely on that shape. Change them together.
 - **Text size is the webview's zoom** (`setZoom` in `lib/api.ts`), never CSS `zoom`: ⌘+ / ⌘− / ⌘0
   and the Settings presets all write `textScale`. The top bar must stay one row at any zoom.
-- **Claude's own sessions show too.** The rail's "Started in Claude" group lists recent sessions
-  from `~/.claude/projects` that are not open here; a click resumes one in the pane.
+- **Claude's agents show too.** The rail's "Claude agents" group lists what `claude agents --json`
+  reports (`agents.rs`, read every few seconds) and then recent ended conversations from
+  `~/.claude/projects`. A background agent opens in the pane through `claude attach <id>` (term
+  kind `agent`: no notes, no memory buttons, and closing it leaves the agent running); an ended
+  conversation is resumed. One sitting in another terminal is shown but cannot be opened twice.
 - **Only reading buttons under the terminal.** The terminal is the real Claude Code; anything the
   person can type there does not get a button. Compact and Fresh start are the exception because
   the app knows when they are due (`advice` in `lib/terminal/describe.ts`).

@@ -335,6 +335,7 @@ export const en = {
   "term.compact": "Compact",
   "term.new.claude": "New Claude session",
   "term.end": "End session",
+  "term.letGo": "Close here (keeps running)",
   "term.none": "No session here yet",
   "term.none.sub": "Starting one opens a real terminal in this project's folder.",
   "term.exited": "The session ended (code {code})",
@@ -445,7 +446,10 @@ export const en = {
   // sessions screen, bell, notes, coach (0.6)
   "sessions.ready": "Ready to try",
   "sessions.resting": "Resting",
-  "sessions.outside": "Started in Claude",
+  "sessions.outside": "Claude agents",
+  "sessions.outside.needs": "needs you · open it here",
+  "sessions.outside.working": "working · open it here",
+  "sessions.outside.resting": "resting · open it here",
   "sessions.outside.open": "{ago} ago · bring it here",
   "sessions.outside.running": "open in another window",
   "sessions.empty.sub":

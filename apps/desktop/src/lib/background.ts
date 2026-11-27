@@ -5,6 +5,7 @@ import {
   FIELD_REFRESH_MS,
   GITHUB_REFRESH_MS,
   UPDATE_CHECK_MS,
+  UPDATE_FOCUS_GAP_MS,
 } from "$lib/constants";
 import { alerts } from "$lib/stores/alerts.svelte";
 import { coach } from "$lib/stores/coach.svelte";
@@ -28,7 +29,15 @@ export function startBackground(): () => void {
     .then(applyHash)
     // The self-test needs the projects, not GitHub: with many repos that refresh takes minutes.
     .then(() => Promise.all([field.refreshGithub(), selfTest()]));
-  void field.checkUpdate();
+  // One small `gh api` call; coming back to the window shows a fresh release within seconds,
+  // and the gap keeps quick window switching from repeating it.
+  let updateCheckedAt = 0;
+  const checkUpdate = (minGap: number) => {
+    if (Date.now() - updateCheckedAt < minGap) return;
+    updateCheckedAt = Date.now();
+    void field.checkUpdate();
+  };
+  checkUpdate(0);
   alerts.start();
   void terms.watch();
   void terms.loadAgents();
@@ -37,11 +46,14 @@ export function startBackground(): () => void {
   const timers = [
     setInterval(() => field.load(), FIELD_REFRESH_MS),
     setInterval(() => field.refreshGithub(), GITHUB_REFRESH_MS),
-    setInterval(() => field.checkUpdate(), UPDATE_CHECK_MS),
+    setInterval(() => checkUpdate(0), UPDATE_CHECK_MS),
     setInterval(() => coach.load(), COACH_REFRESH_MS),
     setInterval(() => terms.loadAgents(), AGENTS_REFRESH_MS),
   ];
-  const onFocus = () => field.load();
+  const onFocus = () => {
+    void field.load();
+    checkUpdate(UPDATE_FOCUS_GAP_MS);
+  };
   window.addEventListener("focus", onFocus);
 
   let stopped = false;

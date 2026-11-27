@@ -13,11 +13,10 @@
 
   /** A name shorter than this matches too many ordinary words to be a sign of which app is meant. */
   const NAME_MIN = 4;
-  const STORAGE_KEY = "ow.new.app";
 
   let text = $state("");
-  /** The app the person picked by hand; until then the box follows the text. */
-  let chosen = $state<string | null>(null);
+  /** The app the person picked by hand, `null` for none; `undefined` until they pick. */
+  let chosen = $state<string | null | undefined>(undefined);
   let busy = $state(false);
   /** What is typed in the app search; empty shows every app. */
   let query = $state("");
@@ -35,23 +34,9 @@
     );
   }
 
-  function remembered(): string | null {
-    try {
-      return localStorage.getItem(STORAGE_KEY);
-    } catch {
-      return null;
-    }
-  }
-
-  // The app named in the text wins; then the one on screen; then the one used last time.
-  const guess = $derived(
-    named(text)?.project.id ??
-      terms.byId(terms.current)?.project ??
-      remembered() ??
-      apps[0]?.project.id ??
-      null,
-  );
-  const app = $derived(chosen ?? guess);
+  // The app is optional: like Claude's own agents, a session can run outside every app. Until the
+  // person picks by hand, an app the text names is picked for them, otherwise none.
+  const app = $derived(chosen === undefined ? (named(text)?.project.id ?? null) : chosen);
   const matches = $derived(
     apps.filter((p) =>
       [p.project.title, p.project.id].some((name) =>
@@ -69,16 +54,11 @@
   }
 
   async function start() {
-    if (!app) return field.say(t("new.pickApp"));
     busy = true;
-    const term = await terms.start(app, "claude", { prompt: text.trim() || undefined });
+    // An empty project runs the session in the home folder, outside every app.
+    const term = await terms.start(app ?? "", "claude", { prompt: text.trim() || undefined });
     busy = false;
     if (!term) return field.say(terms.error ?? t("error"));
-    try {
-      localStorage.setItem(STORAGE_KEY, app);
-    } catch {
-      // Without storage the next session starts from the app on screen.
-    }
     terms.focus(term.id);
     nav.go("sessions");
     onclose();
@@ -96,42 +76,44 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="new" onkeydown={keys}>
   <span class="pixel">{t("new.title")}</span>
-  {#if !apps.length}
-    <p>{t("new.noApps")}</p>
-  {:else}
-    <textarea
-      id="new-session"
-      placeholder={t("new.placeholder")}
-      aria-label={t("new.title")}
-      dir="auto"
-      bind:value={text}
-      use:focus
-    ></textarea>
-    <div class="row">
-      <label class="mono" for="new-app">{t("new.app")}</label>
-      <input
-        id="new-app"
-        type="search"
-        placeholder={t("new.search")}
-        bind:value={query}
-        onkeydown={pickFirst}
-      />
-      <span class="grow"></span>
-      <button class="btn" disabled={busy} onclick={start}>{t("new.start")} <kbd>⌘↵</kbd></button>
-    </div>
-    <div class="apps">
-      {#each matches as p (p.project.id)}
-        <button
-          class="app"
-          class:on={p.project.id === app}
-          aria-pressed={p.project.id === app}
-          onclick={() => (chosen = p.project.id)}><bdi>{p.project.title}</bdi></button
-        >
-      {:else}
-        <span class="mono">{t("new.none")}</span>
-      {/each}
-    </div>
-  {/if}
+  <textarea
+    id="new-session"
+    placeholder={t("new.placeholder")}
+    aria-label={t("new.title")}
+    dir="auto"
+    bind:value={text}
+    use:focus
+  ></textarea>
+  <div class="row">
+    <label class="mono" for="new-app">{t("new.app")}</label>
+    <input
+      id="new-app"
+      type="search"
+      placeholder={t("new.search")}
+      bind:value={query}
+      onkeydown={pickFirst}
+    />
+    <span class="grow"></span>
+    <button class="btn" disabled={busy} onclick={start}>{t("new.start")} <kbd>⌘↵</kbd></button>
+  </div>
+  <div class="apps">
+    <button
+      class="app"
+      class:on={app === null}
+      aria-pressed={app === null}
+      onclick={() => (chosen = null)}>{t("new.noApp")}</button
+    >
+    {#each matches as p (p.project.id)}
+      <button
+        class="app"
+        class:on={p.project.id === app}
+        aria-pressed={p.project.id === app}
+        onclick={() => (chosen = p.project.id)}><bdi>{p.project.title}</bdi></button
+      >
+    {:else}
+      {#if query.trim()}<span class="mono">{t("new.none")}</span>{/if}
+    {/each}
+  </div>
 </div>
 
 <style>
@@ -181,8 +163,5 @@
     color: var(--on-accent);
     font-weight: 600;
     box-shadow: none;
-  }
-  p {
-    color: var(--fg2);
   }
 </style>

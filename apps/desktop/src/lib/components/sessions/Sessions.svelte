@@ -85,7 +85,9 @@
       <div class="head2">
         <Monster {view} mood={moodOf(shown)} px={5} />
         <div class="title">
-          <span class="mono"><bdi>{view?.project.title ?? shown.project}</bdi></span>
+          <span class="mono"
+            ><bdi>{view?.project.title ?? (shown.project || t("sessions.noApp"))}</bdi></span
+          >
           <b dir="auto">{shown.goal ?? t("sessions.noGoal")}</b>
         </div>
         <MemoryMeter term={shown} />

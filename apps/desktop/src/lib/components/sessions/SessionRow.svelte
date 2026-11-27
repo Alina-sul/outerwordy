@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ProjectView } from "$lib/types";
   import { t, type Key } from "$lib/i18n/index.svelte";
+  import { terms } from "$lib/stores/terms.svelte";
   import { advice, needLine } from "$lib/terminal/describe";
   import type { Mood, Term } from "$lib/terminal/types";
   import Monster from "../shared/Monster.svelte";
@@ -29,24 +30,46 @@
       t(term.alive ? MOOD_LINE[mood] : "sessions.line.ended"),
   );
   const tokens = $derived(term.state?.contextTokens ?? 0);
+  // Closing an agent only lets go of it here; Claude keeps running it.
+  const closeLabel = $derived(t(term.kind === "agent" ? "sessions.letGo" : "sessions.close"));
 </script>
 
-<button class="srow" class:on aria-pressed={on} onclick={onpick}>
-  <Monster {view} {mood} px={4} />
-  <span class="tx">
-    <span class="mono app"><bdi>{view?.project.title ?? term.project}</bdi></span>
-    <b dir="auto">{term.goal ?? t("sessions.noGoal")}</b>
-    <span class="line" dir="auto">{line}</span>
-  </span>
-  {#if advice(term)}
-    <span class="pill" style="--c:var(--amber)"
-      ><bdi dir="ltr">{Math.round(tokens / 1000)}k</bdi></span
-    >
-  {/if}
-</button>
+<div class="srow" class:on>
+  <button class="pick" aria-pressed={on} onclick={onpick}>
+    <Monster {view} {mood} px={4} />
+    <span class="tx">
+      <span class="mono app"
+        ><bdi>{view?.project.title ?? (term.project || t("sessions.noApp"))}</bdi></span
+      >
+      <b dir="auto">{term.goal ?? t("sessions.noGoal")}</b>
+      <span class="line" dir="auto">{line}</span>
+    </span>
+    {#if advice(term)}
+      <span class="pill" style="--c:var(--amber)"
+        ><bdi dir="ltr">{Math.round(tokens / 1000)}k</bdi></span
+      >
+    {/if}
+  </button>
+  <button
+    class="close"
+    title={closeLabel}
+    aria-label={closeLabel}
+    onclick={() => terms.end(term.id)}>×</button
+  >
+</div>
 
 <style>
   .srow {
+    position: relative;
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .srow.on {
+    background: var(--panel2);
+    box-shadow: 0 0 0 1.5px var(--fg);
+  }
+  .pick {
     display: flex;
     gap: 12px;
     align-items: center;
@@ -54,12 +77,28 @@
     text-align: start;
     border-radius: 10px;
     padding: 9px 10px;
-    background: var(--surface);
-    box-shadow: 0 0 0 1px var(--line);
+    padding-inline-end: 28px;
   }
-  .srow.on {
-    background: var(--panel2);
-    box-shadow: 0 0 0 1.5px var(--fg);
+  .close {
+    position: absolute;
+    inset-block-start: 4px;
+    inset-inline-end: 4px;
+    inline-size: 20px;
+    block-size: 20px;
+    border-radius: 6px;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--fg2);
+    opacity: 0;
+  }
+  .srow:hover .close,
+  .srow.on .close,
+  .close:focus-visible {
+    opacity: 1;
+  }
+  .close:hover {
+    color: var(--fg);
+    background: var(--line2);
   }
   .tx {
     flex: 1;

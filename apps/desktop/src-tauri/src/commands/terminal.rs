@@ -82,12 +82,7 @@ pub fn term_list() -> Vec<TermView> {
 /// `notes_from` names a session whose notes the new one inherits: a fresh start.
 #[tauri::command(async)]
 pub fn term_start(state: State<AppState>, project: String, kind: TermKind, prompt: Option<String>, move_id: Option<String>, resume: Option<String>, notes_from: Option<String>) -> CmdResult<TermView> {
-    let p = Store::open(config(&state).data_dir).load(&project).map_err(err)?.ok_or_else(|| format!("no project {project}"))?;
-    let dir = p.local_path.ok_or("this project has no local folder yet; add one in its details")?;
-    let cwd = repo::expand_home(&dir);
-    if !cwd.is_dir() {
-        return Err(format!("the project folder {} does not exist on this Mac", cwd.display()));
-    }
+    let cwd = session_folder(&state, &project)?;
     let resuming = resume.is_some() && kind == TermKind::Claude;
     let id = resume.filter(|_| resuming).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     let inherited = notes_from.as_deref().and_then(|from| notes::goal_of(&notes::read(&notes::root(), from)));
@@ -102,6 +97,21 @@ pub fn term_start(state: State<AppState>, project: String, kind: TermKind, promp
     }
     terms::add(&terms::registry_path(), term.clone()).map_err(err)?;
     Ok(view(term))
+}
+
+/// Where a session runs: its app's folder, or the home folder for a session that has no app
+/// yet (an empty `project`), the same way a Claude agent outside every app is kept.
+fn session_folder(state: &State<AppState>, project: &str) -> CmdResult<PathBuf> {
+    if project.is_empty() {
+        return dirs::home_dir().ok_or_else(|| "no home folder on this Mac".to_owned());
+    }
+    let p = Store::open(config(state).data_dir).load(project).map_err(err)?.ok_or_else(|| format!("no project {project}"))?;
+    let dir = p.local_path.ok_or("this project has no local folder yet; add one in its details")?;
+    let cwd = repo::expand_home(&dir);
+    if !cwd.is_dir() {
+        return Err(format!("the project folder {} does not exist on this Mac", cwd.display()));
+    }
+    Ok(cwd)
 }
 
 /// Claude's agents on this Mac, each with the project whose folder it works in.

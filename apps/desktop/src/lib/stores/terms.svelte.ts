@@ -1,5 +1,5 @@
 import * as api from "$lib/terminal/api";
-import { COMPACT_COMMAND, FRESH_PROMPT, KEY_ENTER } from "$lib/terminal/constants";
+import { COMPACT_COMMAND, ENTER_AFTER_MS, FRESH_PROMPT, KEY_ENTER } from "$lib/terminal/constants";
 import { activityOf, needLine } from "$lib/terminal/describe";
 import { t } from "$lib/i18n/index.svelte";
 import { field } from "$lib/stores/field.svelte";
@@ -249,7 +249,11 @@ class TermStore {
 
   /** Types text into a session and presses Enter, whether or not it is on screen. */
   async say(id: string, text: string): Promise<void> {
-    await this.attempt(() => api.termWrite(id, text + KEY_ENTER));
+    await this.attempt(async () => {
+      await api.termWrite(id, text);
+      await new Promise((resolve) => setTimeout(resolve, ENTER_AFTER_MS));
+      await api.termWrite(id, KEY_ENTER);
+    });
   }
 
   /** Sends keys as they are: Enter to accept, Escape to interrupt. */
@@ -258,7 +262,7 @@ class TermStore {
   }
 
   async compact(id: string): Promise<void> {
-    await this.attempt(() => api.termWrite(id, COMPACT_COMMAND));
+    await this.say(id, COMPACT_COMMAND);
   }
 
   private async attempt<T>(work: () => Promise<T>): Promise<T | null> {

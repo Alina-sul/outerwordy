@@ -14,9 +14,14 @@ export const CONTEXT_CELLS = 8;
 /** Keys a button sends to a terminal. */
 export const KEY_ENTER = "\r";
 export const KEY_ESCAPE = "\x1b";
+/**
+ * The pause between typing text and pressing Enter. Claude Code reads text and Enter that arrive
+ * in one write as a paste, so the Enter lands in the prompt instead of sending it.
+ */
+export const ENTER_AFTER_MS = 150;
 
 /** What the Compact button types. The notes file is what must survive it. */
-export const COMPACT_COMMAND = `/compact Keep everything that is in the session notes file: the goal, the plan, the decisions and what is still open.${KEY_ENTER}`;
+export const COMPACT_COMMAND = `/compact Keep everything that is in the session notes file: the goal, the plan, the decisions and what is still open.`;
 
 /** The first message of a fresh start. Its notes were inherited from the session it replaces. */
 export const FRESH_PROMPT =

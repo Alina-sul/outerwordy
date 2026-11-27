@@ -21,7 +21,8 @@ alerts, session notes and a Coach around them. A Mac app (Tauri 2, Rust core, Sv
 
 `scripts/release.sh` builds the `.app`, puts the `ow` CLI inside it, uploads
 `Outerwordy-macos-arm64.tar.gz` to a GitHub Release and tags `v<version>`. Installed copies check
-the latest release through `gh` (`crates/core/src/update.rs`) and show a green update button;
+the latest release through `gh` (`crates/core/src/update.rs`) at launch, every 10 minutes and
+whenever the window comes to the front (at most once a minute), and show a green update button;
 clicking it swaps the bundle in place and reopens. `scripts/install-outerwordy.sh` is the one file
 to send someone: it accepts the repo invitations, installs the newest release, links `ow`, clones
 the data repo and runs `ow init`. Builds are ad-hoc signed, Apple Silicon only.

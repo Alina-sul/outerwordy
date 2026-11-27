@@ -24,6 +24,9 @@ const RULES: Record<HabitId, string> = {
 
 const HARDWARE_SKILL = `Also create a skill named "hardware-step" in the shared config's plugin folder, in the same layout as the skills already there. It tells Claude to: give device steps as a short numbered list, one action per line; detect what it can by itself before asking (mounted cards with diskutil, USB and MIDI devices with system_profiler or ioreg) instead of asking whether something is plugged in; accept one-word replies such as "done"; and, when the result is wrong, form a hypothesis from what the person observed before blaming the setup.`;
 
+/** The exact line a habit adds to the shared rules, shown before the person accepts it. */
+export const ruleOf = (id: HabitId): string => RULES[id];
+
 const habitPrompt = (id: HabitId, sessions: number): string =>
   `The owner keeps typing the same instruction into their requests (${sessions} sessions so far). Make it a standing rule so they never have to type it again.
 

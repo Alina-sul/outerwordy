@@ -43,8 +43,11 @@ docs/            PLAN.md (next version), DECISIONS.md, CONTRACT.md, FIRST-RUN.md
 
 Sessions is home: a rail of sessions grouped by what each needs (creature = the app, its mood =
 the session's state), the real Claude terminal, a Notes tab, Compact and Fresh start beside the
-memory meter, and three reading buttons under the terminal. The top bar holds Sessions, Apps,
-Coach and Hatchery, the bell and New session; Today, Review, List and Settings are behind ≡.
+memory meter, and three reading buttons under the terminal. The top bar holds Sessions, Daily
+moves (Today: pick projects, Claude drafts their moves), Apps (with Analyze apps and Ideas from
+ChatGPT), Optimize Claude (the Coach) and Hatchery, the bell and New session; Review, Discover,
+List and Settings are behind ≡. × on a session deletes it (stops a background agent too); "no
+for good" choices live in the config's `dismissed` list.
 The redesign and its evidence: `docs/DECISIONS.md` (2026-11-25) and
 https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
 

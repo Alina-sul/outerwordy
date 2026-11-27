@@ -166,6 +166,23 @@ class FieldStore {
     }
   }
 
+  /** Whether the person said no to this for good (see `Config.dismissed`). */
+  isDismissed(key: string): boolean {
+    return this.config?.dismissed.includes(key) ?? false;
+  }
+
+  /** Says no to something for good: it is saved in the config, so it outlives the window. */
+  async dismiss(key: string): Promise<void> {
+    if (!this.config || this.isDismissed(key)) return;
+    const dismissed = [...this.config.dismissed, key];
+    this.config = { ...this.config, dismissed };
+    try {
+      this.config = await api.saveConfig({ dismissed });
+    } catch (e) {
+      this.say(String(e));
+    }
+  }
+
   /** Applies a patch to one project and swaps the fresh view in place. */
   async patch(id: string, patch: Patch): Promise<boolean> {
     try {

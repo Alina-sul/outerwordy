@@ -5,6 +5,7 @@
   import { advice, needLine } from "$lib/terminal/describe";
   import type { Mood, Term } from "$lib/terminal/types";
   import Monster from "../shared/Monster.svelte";
+  import DeleteSession from "./DeleteSession.svelte";
 
   interface Props {
     term: Term;
@@ -30,8 +31,6 @@
       t(term.alive ? MOOD_LINE[mood] : "sessions.line.ended"),
   );
   const tokens = $derived(term.state?.contextTokens ?? 0);
-  // Closing an agent only lets go of it here; Claude keeps running it.
-  const closeLabel = $derived(t(term.kind === "agent" ? "sessions.letGo" : "sessions.close"));
 </script>
 
 <div class="srow" class:on>
@@ -50,12 +49,7 @@
       >
     {/if}
   </button>
-  <button
-    class="close"
-    title={closeLabel}
-    aria-label={closeLabel}
-    onclick={() => terms.end(term.id)}>×</button
-  >
+  <DeleteSession ondelete={() => terms.remove(term.id, term.kind === "agent" ? term.id : null)} />
 </div>
 
 <style>
@@ -78,27 +72,6 @@
     border-radius: 10px;
     padding: 9px 10px;
     padding-inline-end: 28px;
-  }
-  .close {
-    position: absolute;
-    inset-block-start: 4px;
-    inset-inline-end: 4px;
-    inline-size: 20px;
-    block-size: 20px;
-    border-radius: 6px;
-    font-size: 15px;
-    line-height: 1;
-    color: var(--fg2);
-    opacity: 0;
-  }
-  .srow:hover .close,
-  .srow.on .close,
-  .close:focus-visible {
-    opacity: 1;
-  }
-  .close:hover {
-    color: var(--fg);
-    background: var(--line2);
   }
   .tx {
     flex: 1;

@@ -68,6 +68,14 @@ pub fn list() -> Vec<Agent> {
         .unwrap_or_default()
 }
 
+/// Stops a background agent and takes it off Claude's list. Claude keeps the conversation and
+/// refuses `rm` when the agent's worktree has unpushed work, which is then left as it is.
+pub fn remove(id: &str) {
+    for verb in ["stop", "rm"] {
+        let _ = Command::new("claude").args([verb, id]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    }
+}
+
 /// The project an agent belongs to: the one whose folder holds its working folder, the deepest
 /// when folders nest. A worktree inside the project's folder counts.
 pub fn project_for<'a>(cwd: &str, folders: impl IntoIterator<Item = (&'a str, &'a Path)>) -> Option<String> {

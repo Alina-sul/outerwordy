@@ -1,8 +1,9 @@
 import * as api from "$lib/api";
-import { BONUS_SIZE, DEFAULT_BUDGET } from "$lib/constants";
+import { ASSESS_AT_ONCE, BONUS_SIZE, BUDGET_CAPS, DEFAULT_BUDGET } from "$lib/constants";
 import { i18n } from "$lib/i18n/index.svelte";
 import { openMoves, resolveRun, type RunStop } from "$lib/moves";
 import { field } from "$lib/stores/field.svelte";
+import * as terminal from "$lib/terminal/api";
 import type { Budget, DayRun, MoveRef, ProjectView, Suggestion } from "$lib/types";
 
 /** A project offered for today, with the reason the core gave. */
@@ -17,6 +18,9 @@ class DayStore {
   private chosenBudget = $state<Budget | null>(null);
   /** Project ids ticked by hand; `null` means "what the core pre-picked". */
   private chosen = $state<string[] | null>(null);
+  /** Claude drafting the picked projects' moves: how many of how many are done. */
+  drafted = $state(0);
+  drafting = $state(0);
 
   /** My run for today as the core stored it. */
   get run(): DayRun | null {
@@ -75,6 +79,31 @@ class DayStore {
       field.say(i18n.t("today.pickOne"));
       return;
     }
+    await this.plan();
+  }
+
+  /**
+   * Claude plans the day: for each picked project it reads the project and adds the moves worth
+   * doing today, which are applied, and then the run is built from them.
+   */
+  async planWithClaude(): Promise<void> {
+    if (!this.picks.length) {
+      field.say(i18n.t("today.pickOne"));
+      return;
+    }
+    const queue = [...this.picks];
+    const brief = i18n.t("today.claude.brief", { n: BUDGET_CAPS[this.budget] });
+    this.drafted = 0;
+    this.drafting = queue.length;
+    const worker = async () => {
+      for (let id = queue.shift(); id; id = queue.shift()) {
+        const reply = await terminal.ask(id, "moves", brief).catch(() => null);
+        if (reply?.envelope) await field.applyText(reply.envelope);
+        this.drafted += 1;
+      }
+    };
+    await Promise.all(Array.from({ length: ASSESS_AT_ONCE }, worker));
+    this.drafting = 0;
     await this.plan();
   }
 

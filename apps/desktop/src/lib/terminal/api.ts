@@ -93,6 +93,24 @@ export const agentsList = () => (native ? invoke<Agent[]>("agents_list") : Promi
 export const agentOpen = (id: string) =>
   native ? invoke<Term>("agent_open", { id }) : Promise.reject(new Error("no agents here"));
 
+/** The extension each image type Claude reads is saved under. */
+export const IMAGE_EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/gif": "gif",
+  "image/webp": "webp",
+};
+
+/** Saves a pasted image to a file Claude can read and returns its path. */
+export const imageSave = (bytes: Uint8Array, ext: string) =>
+  native
+    ? invoke<string>("image_save", bytes, { headers: { ext } })
+    : Promise.resolve(`/tmp/pasted.${ext}`);
+
+/** Stops a background agent and takes it off Claude's list. A plain browser has none. */
+export const agentRemove = (id: string) =>
+  native ? invoke<void>("agent_remove", { id }) : Promise.resolve();
+
 export const termEnd = (id: string) =>
   native ? invoke<void>("term_end", { id }) : mock.termEnd(id);
 

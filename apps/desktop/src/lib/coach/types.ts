@@ -21,4 +21,6 @@ export interface Finding {
   project: string | null;
   /** Sessions that carried the instruction; 0 for a missing file. */
   sessions: number;
+  /** A few of the person's own prompts that carried it, shortened. */
+  examples: string[];
 }

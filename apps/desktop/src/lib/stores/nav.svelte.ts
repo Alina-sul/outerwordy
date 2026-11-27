@@ -1,12 +1,12 @@
 import { HISTORY_LIMIT, RECENT_LIMIT } from "$lib/constants";
 
-/** Every screen: the four in the top bar first, then the ones behind the More menu. */
+/** Every screen: the ones in the top bar first, then the ones behind the More menu. */
 export const SCREENS = [
   "sessions",
+  "today",
   "field",
   "coach",
   "hatchery",
-  "today",
   "review",
   "discover",
   "list",
@@ -14,9 +14,9 @@ export const SCREENS = [
 ] as const;
 export type Screen = (typeof SCREENS)[number];
 /** The screens in the top bar, which ⌘1, ⌘2, ⌘3… open in that order. Sessions is home. */
-export const NUMBERED_SCREENS: Screen[] = ["sessions", "field", "coach", "hatchery"];
+export const NUMBERED_SCREENS: Screen[] = ["sessions", "today", "field", "coach", "hatchery"];
 /** The screens behind the More menu, in menu order. */
-export const MORE_SCREENS: Screen[] = ["today", "review", "discover", "list", "settings"];
+export const MORE_SCREENS: Screen[] = ["review", "discover", "list", "settings"];
 export const HOME: Screen = "sessions";
 
 export const PROJECT_TABS = ["moves", "session", "details"] as const;

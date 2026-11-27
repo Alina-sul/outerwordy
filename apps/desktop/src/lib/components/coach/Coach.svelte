@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { Finding, FindingKind } from "$lib/coach/types";
+  import { promptFor, ruleOf } from "$lib/coach/prompts";
+  import type { Finding, FindingKind, HabitId } from "$lib/coach/types";
   import { t, type Key } from "$lib/i18n/index.svelte";
   import { coach } from "$lib/stores/coach.svelte";
   import { field } from "$lib/stores/field.svelte";
@@ -10,6 +11,9 @@
   const COLOR: Record<FindingKind, string> = { rule: "cyan", skill: "violet", claudeMd: "amber" };
   /** The finding being turned into a session, so its button cannot be pressed twice. */
   let starting = $state<string | null>(null);
+  /** The finding whose details are open; one at a time keeps the grid readable. */
+  let opened = $state<string | null>(null);
+  const toggle = (id: string) => (opened = opened === id ? null : id);
 
   const appTitle = (f: Finding) =>
     (f.project && field.find(f.project)?.project.title) || f.project || "";
@@ -43,16 +47,45 @@
   {:else}
     <div class="cards">
       {#each coach.open as finding (finding.id)}
-        <article class="panel tint" style="--c:var(--{COLOR[finding.kind]})">
-          <div class="row">
-            <span class="pill">{t(`coach.kind.${finding.kind}`)}</span>
-            <span class="pill" style="--c:var(--fg2)"
-              ><bdi>{finding.project ? appTitle(finding) : t("coach.scope.all")}</bdi></span
-            >
-          </div>
-          <h3 dir="auto">{title(finding)}</h3>
-          <p dir="auto">{why(finding)}</p>
-          <p class="makes">{t(`coach.makes.${finding.kind}`)}</p>
+        {@const open = opened === finding.id}
+        <article class="panel tint" class:open style="--c:var(--{COLOR[finding.kind]})">
+          <button class="face" aria-expanded={open} onclick={() => toggle(finding.id)}>
+            <span class="row">
+              <span class="pill">{t(`coach.kind.${finding.kind}`)}</span>
+              <span class="pill" style="--c:var(--fg2)"
+                ><bdi>{finding.project ? appTitle(finding) : t("coach.scope.all")}</bdi></span
+              >
+              <span class="grow"></span>
+              <span class="mono more">{t(open ? "coach.less" : "coach.more")}</span>
+            </span>
+            <h3 dir="auto">{title(finding)}</h3>
+            <p dir="auto">{why(finding)}</p>
+          </button>
+          {#if open}
+            <div class="detail">
+              <b>{t("coach.adds")}</b>
+              {#if finding.kind === "claudeMd"}
+                <p>{t("coach.claudeMd.adds")}</p>
+              {:else}
+                <blockquote dir="auto">{ruleOf(finding.id as HabitId)}</blockquote>
+              {/if}
+              <b>{t("coach.where")}</b>
+              <p>{t(finding.kind === "claudeMd" ? "coach.where.claudeMd" : "coach.where.rule")}</p>
+              {#if finding.examples.length}
+                <b>{t("coach.evidence")}</b>
+                <p>{t("coach.evidence.sub", { n: finding.sessions })}</p>
+                <ul>
+                  {#each finding.examples as example, i (i)}<li dir="auto">“{example}”</li>{/each}
+                </ul>
+              {/if}
+              <details>
+                <summary>{t("coach.told")}</summary>
+                <pre dir="ltr">{promptFor(finding)}</pre>
+              </details>
+            </div>
+          {:else}
+            <p class="makes">{t(`coach.makes.${finding.kind}`)}</p>
+          {/if}
           <div class="row acts">
             <button
               class="btn fin"
@@ -61,6 +94,10 @@
             >
             <button class="btn ghost" onclick={() => coach.snooze(finding.id)}
               >{t("coach.later")}</button
+            >
+            <span class="grow"></span>
+            <button class="btn quiet sm" onclick={() => coach.dismiss(finding.id)}
+              >{t("coach.never")}</button
             >
           </div>
         </article>
@@ -88,6 +125,62 @@
     display: flex;
     flex-direction: column;
     gap: 9px;
+  }
+  article.open {
+    grid-column: 1 / -1;
+  }
+  .face {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    text-align: start;
+    cursor: pointer;
+  }
+  .face:hover h3 {
+    text-decoration: underline;
+  }
+  .more {
+    font-size: 11px;
+    color: var(--fg2);
+  }
+  .detail {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .detail b {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--c);
+    margin-block-start: 4px;
+  }
+  blockquote {
+    margin: 0;
+    padding-inline-start: 10px;
+    border-inline-start: 3px solid var(--c);
+    font-size: 14px;
+  }
+  ul {
+    margin: 0;
+    padding-inline-start: 18px;
+    color: var(--fg2);
+    font-size: 13px;
+  }
+  summary {
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--fg2);
+  }
+  pre {
+    white-space: pre-wrap;
+    font: 12px/1.45 var(--mono);
+    color: var(--fg2);
+    max-block-size: 40vh;
+    overflow: auto;
   }
   h3 {
     font-size: 16px;

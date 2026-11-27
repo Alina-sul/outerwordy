@@ -40,7 +40,7 @@ export const config: Config = {
   scanRoots: ["~/private-projects"],
   excludedPaths: [],
   updateRepo: "Alina-sul/outerwordy",
-  firstRunDone: false,
+  dismissed: [],
 };
 
 export const people: GhUser[] = [

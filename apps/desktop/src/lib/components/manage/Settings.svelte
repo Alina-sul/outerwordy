@@ -120,14 +120,6 @@
         onchange={(e) => save({ scanRoots: folders((e.currentTarget as HTMLInputElement).value) })}
       />
     </div>
-    {#if cfg.firstRunDone}
-      <div class="set">
-        <span class="pixel">{t("first.title")}</span>
-        <button class="btn ghost" onclick={() => save({ firstRunDone: false })}
-          >{t("first.again")}</button
-        >
-      </div>
-    {/if}
     {#if cfg.excludedPaths.length}
       <div class="set">
         <span class="pixel">{t("settings.excluded")}</span>

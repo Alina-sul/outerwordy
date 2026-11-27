@@ -1,7 +1,10 @@
 # First run
 
-A new install opens on Today with a **First run** card: three steps, one on screen at a time, in the order projects, analyze, ChatGPT. Everything happens inside the card (`stores/firstRun.svelte.ts`), so a long analysis keeps running while you look elsewhere. The steps bring the app up to what
-is really going on; **Done, hide this** closes it, and Settings can show it again.
+There is no first-run card any more (removed in 0.7.0). Each step has a permanent home: new repos
+on this Mac are under ≡ → Discover; **Analyze apps** and **Ideas from ChatGPT** are buttons at the
+top of Apps (`components/field/`, analysis state in `stores/assess.svelte.ts`, so a long analysis
+keeps running while you look elsewhere). An analysis you apply or dismiss is saved in the config's
+`dismissed` list and that app is not offered for analysis again.
 
 ## Whose projects you see
 

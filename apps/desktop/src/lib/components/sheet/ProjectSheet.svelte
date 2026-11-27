@@ -81,6 +81,8 @@
   </div>
 
   <div class="sbody">
+    <!-- First on every tab: asking Claude is what the popup is most often opened for. -->
+    {#if !nav.viewer}<AskBar {view} lead={tab === "moves" ? "moves" : "ask"} />{/if}
     {#if tab === "overview"}
       <SheetOverview {view} />
     {:else if tab === "moves"}
@@ -88,8 +90,6 @@
     {:else}
       <SheetNotebook {view} />
     {/if}
-    <!-- At the end of every tab, after what is there has been read. Not on someone else's day. -->
-    {#if !nav.viewer}<AskBar {view} lead={tab === "moves" ? "moves" : "ask"} />{/if}
   </div>
 
   <div class="sfoot">
@@ -99,7 +99,8 @@
     <button class="btn t sm" style="--c:var(--violet)" onclick={() => nav.openProject(p.id)}
       >{t("open.project")}</button
     >
-    {#if !nav.viewer}
+    <!-- One way to start: the next move with Claude when there is one, else a plain session. -->
+    {#if !nav.viewer && !next}
       <button class="btn vio sm" onclick={workNow}>{t("work.now")}</button>
     {/if}
     {#if pickable}

@@ -7,6 +7,7 @@
   import type { Agent, Mood } from "$lib/terminal/types";
   import type { ProjectView, Session } from "$lib/types";
   import Monster from "../shared/Monster.svelte";
+  import DeleteSession from "./DeleteSession.svelte";
 
   /** One row: an agent Claude is running now, or a recent conversation that has ended. */
   interface Row {
@@ -18,6 +19,8 @@
     /** Why it cannot be opened here, when it cannot. */
     locked: boolean;
     open: () => Promise<unknown>;
+    /** Deletes it for good: stopped if Claude runs it, and never listed again. */
+    remove: () => Promise<void>;
   }
 
   const LINE: Record<Agent["state"], Key> = {
@@ -30,6 +33,8 @@
     working: "running",
     resting: "resting",
   };
+
+  const deleted = (id: string | null) => id !== null && field.isDismissed(`session:${id}`);
 
   /** Opens a session this window now holds, or says why it could not. */
   async function show(starting: Promise<{ id: string } | null>) {
@@ -49,6 +54,7 @@
       mood: MOOD[agent.state],
       locked,
       open: () => show(terms.openAgent(agent.id ?? "")),
+      remove: () => terms.remove(agent.sessionId ?? agent.id ?? "", agent.id),
     };
   }
 
@@ -61,6 +67,7 @@
       mood: "resting",
       locked: false,
       open: () => show(terms.start(app.project.id, "claude", { resume: session.id })),
+      remove: () => terms.remove(session.id),
     };
   }
 
@@ -68,7 +75,7 @@
   // conversations that ended. Whatever is already open in this window is left out.
   const live = $derived(
     terms.agents
-      .filter((a) => !terms.byId(a.id) && !terms.byId(a.sessionId))
+      .filter((a) => !terms.byId(a.id) && !terms.byId(a.sessionId) && !deleted(a.sessionId ?? a.id))
       .sort((a, b) => Number(b.state === "blocked") - Number(a.state === "blocked")),
   );
   const past = $derived(
@@ -78,6 +85,7 @@
         ({ session }) =>
           !session.running &&
           !terms.byId(session.id) &&
+          !deleted(session.id) &&
           !terms.agents.some((a) => a.sessionId === session.id) &&
           Date.now() - Date.parse(session.lastAt) < OUTSIDE_WINDOW_MS,
       )
@@ -102,19 +110,22 @@
   <div class="out tint" style="--c:var(--green)">
     <div class="pixel lab"><span class="grow">{t("sessions.outside")}</span>{rows.length}</div>
     {#each rows as row (row.key)}
-      <button
-        class="orow"
-        class:needs={row.mood === "needs"}
-        disabled={row.locked || opening === row.key}
-        onclick={() => open(row)}
-      >
-        <Monster view={row.app} mood={row.mood} px={3} />
-        <span class="tx">
-          {#if row.app}<span class="mono app"><bdi>{row.app.project.title}</bdi></span>{/if}
-          <b dir="auto">{row.title ?? t("sessions.noGoal")}</b>
-          <span class="line">{row.line}</span>
-        </span>
-      </button>
+      <div class="rel">
+        <button
+          class="orow"
+          class:needs={row.mood === "needs"}
+          disabled={row.locked || opening === row.key}
+          onclick={() => open(row)}
+        >
+          <Monster view={row.app} mood={row.mood} px={3} />
+          <span class="tx">
+            {#if row.app}<span class="mono app"><bdi>{row.app.project.title}</bdi></span>{/if}
+            <b dir="auto">{row.title ?? t("sessions.noGoal")}</b>
+            <span class="line">{row.line}</span>
+          </span>
+        </button>
+        <DeleteSession ondelete={row.remove} />
+      </div>
     {/each}
   </div>
 {/if}
@@ -132,6 +143,9 @@
     margin: 0;
     color: var(--c);
   }
+  .rel {
+    position: relative;
+  }
   .orow {
     display: flex;
     gap: 10px;
@@ -142,6 +156,7 @@
     padding: 7px 9px;
     background: var(--surface);
     box-shadow: 0 0 0 1px var(--line);
+    padding-inline-end: 26px;
   }
   .orow.needs {
     box-shadow: 0 0 0 1.5px var(--amber);

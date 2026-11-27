@@ -14,6 +14,9 @@ use serde::{Deserialize, Serialize};
 pub const MIN_SESSIONS: usize = 3;
 /// A rule that already exists carries this marker plus the habit's id, so it is not offered twice.
 pub const MARKER: &str = "outerwordy:";
+/// How many of the person's own prompts a finding carries as evidence, and how long each may be.
+const EXAMPLES: usize = 3;
+const EXAMPLE_CHARS: usize = 160;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,6 +39,8 @@ pub struct Finding {
     pub project: Option<String>,
     /// Sessions that carried the instruction; 0 for a missing file.
     pub sessions: usize,
+    /// A few of the prompts that carried it, newest last, shortened, so the person sees why.
+    pub examples: Vec<String>,
 }
 
 /// One project as the Coach needs it: its id and where its folder is on this Mac.
@@ -74,16 +79,40 @@ struct Prompt {
     project: Option<String>,
 }
 
-/// Counts, for each habit, the sessions whose prompts carry it.
-fn habit_sessions(history: &str) -> BTreeMap<&'static str, BTreeSet<String>> {
-    let mut seen: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
+/// What the history says about one habit: the sessions that carried it and a few of the prompts.
+#[derive(Default)]
+struct Seen {
+    sessions: BTreeSet<String>,
+    examples: Vec<String>,
+}
+
+/// A prompt as evidence: one line, cut at a character boundary when it runs long.
+fn example(text: &str) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    match line.char_indices().nth(EXAMPLE_CHARS) {
+        Some((cut, _)) => format!("{}…", &line[..cut]),
+        None => line,
+    }
+}
+
+/// Collects, for each habit, the sessions whose prompts carry it and the latest of those prompts.
+fn habit_sessions(history: &str) -> BTreeMap<&'static str, Seen> {
+    let mut seen: BTreeMap<&'static str, Seen> = BTreeMap::new();
     for prompt in history.lines().filter_map(|line| serde_json::from_str::<Prompt>(line).ok()) {
         let text = prompt.display.to_lowercase();
         // Older history lines have no session id; the folder is the nearest thing to one.
         let Some(session) = prompt.session_id.or(prompt.project) else { continue };
         for habit in &HABITS {
             if habit.phrases.iter().any(|p| text.contains(p)) {
-                seen.entry(habit.id).or_default().insert(session.clone());
+                let entry = seen.entry(habit.id).or_default();
+                entry.sessions.insert(session.clone());
+                let shown = example(&prompt.display);
+                if !entry.examples.contains(&shown) {
+                    entry.examples.push(shown);
+                    if entry.examples.len() > EXAMPLES {
+                        entry.examples.remove(0);
+                    }
+                }
             }
         }
     }
@@ -103,8 +132,9 @@ pub fn scan(history: &str, rules: &str, apps: &[App]) -> Vec<Finding> {
         .iter()
         .filter(|habit| !rules.contains(&format!("{MARKER}{}", habit.id)))
         .filter_map(|habit| {
-            let sessions = seen.get(habit.id).map_or(0, BTreeSet::len);
-            (sessions >= MIN_SESSIONS).then(|| Finding { id: habit.id.to_owned(), kind: habit.kind, project: None, sessions })
+            let found = seen.get(habit.id)?;
+            let sessions = found.sessions.len();
+            (sessions >= MIN_SESSIONS).then(|| Finding { id: habit.id.to_owned(), kind: habit.kind, project: None, sessions, examples: found.examples.clone() })
         })
         .collect();
     found.sort_by(|a, b| b.sessions.cmp(&a.sessions));
@@ -113,6 +143,7 @@ pub fn scan(history: &str, rules: &str, apps: &[App]) -> Vec<Finding> {
         kind: FindingKind::ClaudeMd,
         project: Some(app.id.clone()),
         sessions: 0,
+        examples: vec![],
     }));
     found
 }
@@ -135,6 +166,7 @@ mod tests {
         let history = [line("Preserve existing functionality", "a"), line("please don't break the mixer", "b"), line("keep everything else", "c"), line("keep everything else", "c"), line("explain simply", "a")].join("\n");
         let found = scan(&history, "", &[]);
         assert_eq!(found.iter().map(|f| (f.id.as_str(), f.sessions)).collect::<Vec<_>>(), [("keep-what-works", 3)]);
+        assert_eq!(found[0].examples, ["Preserve existing functionality", "please don't break the mixer", "keep everything else"]);
         assert!(scan(&history, "<!-- outerwordy:keep-what-works -->", &[]).is_empty());
     }
 

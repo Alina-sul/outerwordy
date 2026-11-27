@@ -240,8 +240,11 @@ export interface Config {
   scanRoots: string[];
   excludedPaths: string[];
   updateRepo: string;
-  /** Set when the person closes the first-run card on Today. */
-  firstRunDone: boolean;
+  /**
+   * What the person said no to for good: a Coach finding's id, `assess:<project>` for an
+   * analysis, `session:<id>` for a deleted session.
+   */
+  dismissed: string[];
 }
 
 /** A newer release on GitHub than the running build. */

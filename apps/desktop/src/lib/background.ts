@@ -9,7 +9,6 @@ import {
 import { alerts } from "$lib/stores/alerts.svelte";
 import { coach } from "$lib/stores/coach.svelte";
 import { field } from "$lib/stores/field.svelte";
-import { nav } from "$lib/stores/nav.svelte";
 import { terms } from "$lib/stores/terms.svelte";
 import { AGENTS_REFRESH_MS } from "$lib/terminal/constants";
 import { selfTest } from "$lib/terminal/selftest";
@@ -21,10 +20,6 @@ import { selfTest } from "$lib/terminal/selftest";
 export function startBackground(): () => void {
   void field
     .load()
-    // The first-run card lives on Today; someone who has not finished it starts there.
-    .then(() => {
-      if (field.config && !field.config.firstRunDone) nav.go("today");
-    })
     .then(applyHash)
     // The self-test needs the projects, not GitHub: with many repos that refresh takes minutes.
     .then(() => Promise.all([field.refreshGithub(), selfTest()]));

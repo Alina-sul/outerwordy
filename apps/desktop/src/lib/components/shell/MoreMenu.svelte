@@ -28,7 +28,7 @@
   }}
 />
 
-<!-- Everything that is not daily work lives here, so the top bar holds four screens and no more. -->
+<!-- Everything that is not daily work lives here, so the top bar holds five screens and no more. -->
 <div class="more">
   <button
     class="knob"

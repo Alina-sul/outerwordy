@@ -142,6 +142,17 @@ pub fn agent_open(state: State<AppState>, id: String) -> CmdResult<TermView> {
     Ok(view(term))
 }
 
+/// Deletes one of Claude's background agents: stops it and takes it off Claude's list. Only an id
+/// Claude listed is passed on, so nothing else reaches its command line.
+#[tauri::command(async)]
+pub fn agent_remove(state: State<AppState>, id: String) -> CmdResult<()> {
+    if !agents_list(state).iter().any(|a| a.id.as_deref() == Some(id.as_str())) {
+        return Ok(());
+    }
+    agents::remove(&id);
+    Ok(())
+}
+
 /// Connects the window to a terminal and streams its output: raw bytes for what the program
 /// prints, then one `{"exit": code}` when it ends. A session whose host is gone is started
 /// again first: Claude resumes the same conversation, a shell starts fresh.

@@ -14,9 +14,27 @@ const SHARED_CONFIG_ID = /claude-infra/;
 
 /** What a plain browser shows, so the screen can be looked at without the shell. */
 const PREVIEW: Finding[] = [
-  { id: "keep-what-works", kind: "rule", project: null, sessions: 136 },
-  { id: "hardware-steps", kind: "skill", project: null, sessions: 22 },
-  { id: "claude-md:partgeist", kind: "claudeMd", project: "partgeist", sessions: 0 },
+  {
+    id: "keep-what-works",
+    kind: "rule",
+    project: null,
+    sessions: 136,
+    examples: ["add a mute button, preserve existing functionality", "don't break the mixer"],
+  },
+  {
+    id: "hardware-steps",
+    kind: "skill",
+    project: null,
+    sessions: 22,
+    examples: ["the card is in", "i flashed it, still no sound"],
+  },
+  {
+    id: "claude-md:partgeist",
+    kind: "claudeMd",
+    project: "partgeist",
+    sessions: 0,
+    examples: [],
+  },
 ];
 
 function loadSnoozed(): Record<string, number> {
@@ -47,7 +65,7 @@ class CoachStore {
   /** The suggestions on offer right now. */
   get open(): Finding[] {
     const now = Date.now();
-    return this.findings.filter((f) => (this.snoozed[f.id] ?? 0) < now);
+    return this.findings.filter((f) => (this.snoozed[f.id] ?? 0) < now && !field.isDismissed(f.id));
   }
 
   /** "Not now": the suggestion comes back in a week if it still applies. */
@@ -58,6 +76,11 @@ class CoachStore {
     } catch {
       // Without storage the suggestion returns with the next window.
     }
+  }
+
+  /** "Never": the suggestion is not offered again, on this Mac, after any restart. */
+  dismiss(id: string): Promise<void> {
+    return field.dismiss(id);
   }
 
   /** The project a finding's session runs in: its own, or the shared config for a habit. */

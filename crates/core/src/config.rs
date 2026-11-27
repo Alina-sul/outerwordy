@@ -30,8 +30,9 @@ pub struct Config {
     pub excluded_paths: Vec<String>,
     /// GitHub `owner/name` whose releases this copy updates from.
     pub update_repo: String,
-    /// Set when the person closes the first-run card on Today.
-    pub first_run_done: bool,
+    /// What the person said no to for good, so it is never offered again: a Coach finding's id,
+    /// `assess:<project>` for an analysis, `session:<id>` for a deleted session.
+    pub dismissed: Vec<String>,
 }
 
 impl Default for Config {
@@ -49,7 +50,7 @@ impl Default for Config {
             scan_roots: vec![home],
             excluded_paths: vec![],
             update_repo: crate::update::DEFAULT_REPO.into(),
-            first_run_done: false,
+            dismissed: vec![],
         }
     }
 }
@@ -117,10 +118,10 @@ mod tests {
 
     #[test]
     fn a_patch_changes_only_the_fields_it_names() {
-        let before = Config { first_run_done: true, text_scale: 1.6, ..Config::default() };
+        let before = Config { dismissed: vec!["assess:x".into()], text_scale: 1.6, ..Config::default() };
         let patch = serde_json::json!({ "textScale": 1.2 });
         let after = before.patched(patch.as_object().unwrap()).unwrap();
-        assert!(after.first_run_done && (after.text_scale - 1.2).abs() < 1e-6);
+        assert!(after.dismissed == ["assess:x"] && (after.text_scale - 1.2).abs() < 1e-6);
         let wrong = serde_json::json!({ "textScale": "big" });
         assert!(before.patched(wrong.as_object().unwrap()).is_err());
     }

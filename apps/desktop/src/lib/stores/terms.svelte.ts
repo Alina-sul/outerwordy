@@ -2,6 +2,7 @@ import * as api from "$lib/terminal/api";
 import { COMPACT_COMMAND, FRESH_PROMPT, KEY_ENTER } from "$lib/terminal/constants";
 import { activityOf, needLine } from "$lib/terminal/describe";
 import { t } from "$lib/i18n/index.svelte";
+import { field } from "$lib/stores/field.svelte";
 import type { Activity, Agent, StartOptions, Term, TermKind } from "$lib/terminal/types";
 import type { Move } from "$lib/types";
 
@@ -234,6 +235,16 @@ class TermStore {
       this.list = this.list.filter((t) => t.id !== id);
       if (this.current === id) this.current = null;
     });
+  }
+
+  /**
+   * Deletes a session: its program ends, a background agent is stopped and taken off Claude's
+   * list, and it is never shown again here. Claude keeps the conversation file.
+   */
+  async remove(id: string, agentId: string | null = null): Promise<void> {
+    if (this.byId(id)) await this.end(id);
+    if (agentId) await this.attempt(() => api.agentRemove(agentId));
+    await field.dismiss(`session:${id}`);
   }
 
   /** Types text into a session and presses Enter, whether or not it is on screen. */

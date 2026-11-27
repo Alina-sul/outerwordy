@@ -44,8 +44,16 @@
 </div>
 
 <div class="row">
-  <button class="btn big" onclick={() => day.build()}>{t("today.build")}</button>
-  <button class="btn quiet" onclick={() => day.pickForMe()}>{t("today.skip")}</button>
+  {#if day.drafting}
+    <i class="dot spin" style="--c:var(--violet)"></i>
+    <b>{t("today.claude.running", { a: day.drafted, b: day.drafting })}</b>
+  {:else}
+    <button class="btn big" onclick={() => day.planWithClaude()}>{t("today.claude")}</button>
+    <button class="btn t" style="--c:var(--cyan)" onclick={() => day.build()}
+      >{t("today.build")}</button
+    >
+    <button class="btn quiet" onclick={() => day.pickForMe()}>{t("today.skip")}</button>
+  {/if}
   <span class="mono">{t("today.summary", { a: day.picks.length, b: BUDGET_CAPS[day.budget] })}</span
   >
 </div>

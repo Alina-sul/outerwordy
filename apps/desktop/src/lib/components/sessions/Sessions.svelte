@@ -4,7 +4,7 @@
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
   import { terms } from "$lib/stores/terms.svelte";
-  import { advice } from "$lib/terminal/describe";
+  import { advice, lastActive } from "$lib/terminal/describe";
   import type { Mood, Term } from "$lib/terminal/types";
   import Monster from "../shared/Monster.svelte";
   import MemoryMeter from "../terminal/MemoryMeter.svelte";
@@ -73,7 +73,9 @@
     <aside class="rail">
       <UsagePanel />
       {#each groups as group (group.mood)}
-        {@const list = terms.list.filter((term) => moodOf(term) === group.mood)}
+        {@const list = terms.list
+          .filter((term) => moodOf(term) === group.mood)
+          .sort((a, b) => lastActive(b) - lastActive(a))}
         {#if list.length}
           <div class="grp tint" style="--c:var(--{group.color})">
             <GroupHead

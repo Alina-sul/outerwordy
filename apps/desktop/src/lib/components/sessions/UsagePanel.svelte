@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resetLabel } from "$lib/format";
+  import { initial, resetLabel } from "$lib/format";
   import { t, type Key } from "$lib/i18n/index.svelte";
   import { field } from "$lib/stores/field.svelte";
   import { terms } from "$lib/stores/terms.svelte";
@@ -33,124 +33,168 @@
   );
 </script>
 
-<div class="usage">
-  <div class="who">
-    <span class="dot" class:off={!account}></span>
-    <span class="email" dir="auto"
-      >{account?.email ? t("usage.signedIn", { email: account.email }) : t("usage.signedOut")}</span
-    >
-    {#if plan}<span class="pill plan">{plan}</span>{/if}
-  </div>
-  <div class="auth">
+<section class="usage">
+  <header class="who">
+    <span class="avatar" class:off={!account}>{account?.email ? initial(account.email) : "?"}</span>
+    <span class="id">
+      <b dir="auto">{account?.email ?? t("usage.signedOut")}</b>
+      <span class="plan">
+        {#if account}<span class="ok"></span>{t("usage.signedIn")}{/if}
+        {#if plan}· {t("usage.plan", { plan })}{/if}
+      </span>
+    </span>
+  </header>
+  <nav class="auth">
     {#each actions as action (action)}
       <button
-        class="btn quiet sm"
+        class="link"
         title={t(`usage.auth.${action}.title`)}
         onclick={() => usage.auth(action)}>{t(`usage.auth.${action}`)}</button
       >
     {/each}
+  </nav>
+
+  <div class="tiles">
+    {#each meters as meter (meter.label)}
+      {@const left = meter.window ? Math.max(0, 100 - meter.window.usedPercentage) : null}
+      <div class="tile" style="--c:var(--{left === null ? 'fg3' : color(left)})">
+        <span class="lab">{t(meter.label)}</span>
+        {#if meter.window && left !== null}
+          <span class="big"><b>{Math.round(left)}%</b> {t("usage.left")}</span>
+          <span class="bar"><span style="inline-size:{left}%"></span></span>
+          <span class="sub">{t("usage.resets", { when: resetLabel(meter.window.resetsAt) })}</span>
+        {:else}
+          <span class="big"><b>–</b></span>
+          <span class="sub">{t("usage.waiting")}</span>
+        {/if}
+      </div>
+    {/each}
   </div>
-  {#each meters as meter (meter.label)}
-    {@const left = meter.window ? Math.max(0, 100 - meter.window.usedPercentage) : null}
-    <div class="meter">
-      <span class="lab">{t(meter.label)}</span>
-      {#if meter.window && left !== null}
-        <span class="val" style="--c:var(--{color(left)})"
-          >{t("usage.left", { n: Math.round(left) })}</span
-        >
-        <span class="bar"><span style="inline-size:{left}%;--c:var(--{color(left)})"></span></span>
-        <span class="sub">{t("usage.resets", { when: resetLabel(meter.window.resetsAt) })}</span>
-      {:else}
-        <span class="sub wide">{t("usage.waiting")}</span>
-      {/if}
-    </div>
-  {/each}
-  <div class="meter">
-    <span class="lab">{t("usage.fable")}</span>
-    <span class="sub wide">{t("usage.noFable")}</span>
-  </div>
+  <p class="note">{t("usage.noFable")}</p>
+
   <details>
     <summary>{t("usage.heavy")}</summary>
-    <p class="sub">{t("usage.heavy.sub")}</p>
+    <p class="note">{t("usage.heavy.sub")}</p>
     {#each heavy as term (term.id)}
       {@const tokens = term.state?.contextTokens ?? 0}
       <button class="heavy" onclick={() => terms.focus(term.id)}>
         <span class="name" dir="auto"
           >{term.goal ?? field.find(term.project)?.project.title ?? t("sessions.noGoal")}</span
         >
-        <bdi class="mono" dir="ltr">{Math.round(tokens / 1000)}k</bdi>
-        <span class="bar"
-          ><span style="inline-size:{Math.min(100, (tokens / CONTEXT_FULL) * 100)}%;--c:var(--cyan)"
-          ></span></span
+        <bdi class="k" dir="ltr">{Math.round(tokens / 1000)}k</bdi>
+        <span class="bar" style="--c:var(--cyan)"
+          ><span style="inline-size:{Math.min(100, (tokens / CONTEXT_FULL) * 100)}%"></span></span
         >
       </button>
     {:else}
-      <p class="sub">{t("usage.heavy.none")}</p>
+      <p class="note">{t("usage.heavy.none")}</p>
     {/each}
   </details>
-</div>
+</section>
 
 <style>
   .usage {
-    border-radius: 12px;
-    padding: 9px 10px;
+    border-radius: 14px;
+    padding: 12px;
     display: grid;
-    gap: 7px;
+    gap: 10px;
     background: var(--surface);
     box-shadow: 0 0 0 1px var(--line);
-    font-size: 12px;
+    font-size: 13px;
   }
   .who {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 10px;
     min-inline-size: 0;
   }
-  .dot {
+  .avatar {
     flex: none;
-    inline-size: 8px;
-    block-size: 8px;
+    display: grid;
+    place-items: center;
+    inline-size: 34px;
+    block-size: 34px;
     border-radius: 50%;
-    background: var(--green);
+    background: color-mix(in srgb, var(--violet) 22%, var(--surface));
+    color: var(--violet);
+    font-weight: 700;
+    font-size: 15px;
   }
-  .dot.off {
-    background: var(--coral);
+  .avatar.off {
+    background: var(--dim);
+    color: var(--fg3);
   }
-  .email {
-    flex: 1;
+  .id {
+    display: grid;
     min-inline-size: 0;
+  }
+  .id b {
+    font-weight: 600;
+    font-size: 13.5px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 600;
+  }
+  .plan {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--fg2);
+    text-transform: capitalize;
+  }
+  .ok {
+    inline-size: 7px;
+    block-size: 7px;
+    border-radius: 50%;
+    background: var(--green);
   }
   .auth {
     display: flex;
-    gap: 4px;
+    gap: 14px;
     margin-block-start: -4px;
-    margin-inline-start: 9px;
+    padding-inline-start: 44px;
   }
-  .plan {
-    flex: none;
-    text-transform: capitalize;
+  .link {
+    font-size: 12px;
+    color: var(--fg2);
+    text-decoration: underline;
+    text-decoration-color: var(--line2);
+    text-underline-offset: 3px;
   }
-  .meter {
+  .link:hover {
+    color: var(--fg);
+    text-decoration-color: currentColor;
+  }
+  .tiles {
     display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: baseline;
-    gap: 2px 8px;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .tile {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    padding: 9px 10px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--c) 9%, var(--surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 28%, transparent);
   }
   .lab {
+    font-size: 11.5px;
     color: var(--fg2);
   }
-  .val {
-    justify-self: end;
-    font-weight: 600;
+  .big {
+    font-size: 12px;
+    color: var(--fg2);
+  }
+  .big b {
+    font-size: 20px;
+    font-weight: 700;
     color: var(--c);
   }
   .bar {
-    grid-column: 1 / -1;
-    block-size: 5px;
+    block-size: 6px;
     border-radius: 3px;
     background: var(--dim);
     overflow: hidden;
@@ -158,37 +202,40 @@
   .bar > span {
     display: block;
     block-size: 100%;
+    border-radius: 3px;
     background: var(--c);
   }
   .sub {
-    grid-column: 1 / -1;
     font-size: 11px;
     color: var(--fg3);
   }
-  .sub.wide {
-    grid-column: auto;
-    justify-self: end;
-    text-align: end;
-  }
-  summary {
-    cursor: default;
-    color: var(--fg2);
+  .note {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--fg3);
   }
   details {
     display: grid;
     gap: 6px;
+    border-block-start: 1px solid var(--line);
+    padding-block-start: 8px;
   }
-  details p {
-    margin-block: 4px;
+  summary {
+    font-weight: 600;
+    color: var(--fg2);
+  }
+  summary:hover {
+    color: var(--fg);
   }
   .heavy {
     display: grid;
     grid-template-columns: 1fr auto;
-    gap: 3px 8px;
+    gap: 4px 8px;
     inline-size: 100%;
-    padding: 5px 6px;
+    padding: 6px 8px;
     margin-block-start: 4px;
-    border-radius: 7px;
+    border-radius: 8px;
   }
   .heavy:hover {
     background: var(--dim);
@@ -197,5 +244,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .k {
+    font-weight: 600;
+    color: var(--cyan);
+  }
+  .heavy .bar {
+    grid-column: 1 / -1;
   }
 </style>

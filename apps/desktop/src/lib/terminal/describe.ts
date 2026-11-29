@@ -18,6 +18,9 @@ export const ACTIVITY_LABEL: Record<Activity, Key> = {
 };
 
 /** What a session is doing. A shell, or a Claude session that has not reported yet, is idle. */
+/** When a session last did something: its latest event, or when it was opened. */
+export const lastActive = (term: Term): number => Date.parse(term.state?.at ?? term.createdAt);
+
 export const activityOf = (term: Term): Activity => term.state?.activity ?? "idle";
 
 /** The label for what a waiting session wants, and whether Enter alone answers it. */

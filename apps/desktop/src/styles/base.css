@@ -116,9 +116,22 @@ button {
   all: unset;
   /* `all` also resets the sizing rule above, and full-width rows need it back. */
   box-sizing: border-box;
-  cursor: default;
   font: inherit;
   color: inherit;
+}
+/* Everything clickable shows the hand; a control that cannot be used right now does not. */
+button,
+a[href],
+summary,
+select,
+label:has(input[type="checkbox"], input[type="radio"]),
+[role="button"],
+[role="tab"] {
+  cursor: pointer;
+}
+button:disabled,
+select:disabled {
+  cursor: not-allowed;
 }
 button:focus-visible,
 a:focus-visible,

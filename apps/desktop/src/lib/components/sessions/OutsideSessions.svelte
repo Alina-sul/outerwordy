@@ -19,6 +19,8 @@
     title: string | null;
     line: string;
     mood: Mood;
+    /** When it last did something, for the most recent first. */
+    recent: number;
     /** Why it cannot be opened here, when it cannot. */
     locked: boolean;
     open: () => Promise<unknown>;
@@ -46,6 +48,14 @@
     terms.focus(term.id);
   }
 
+  /** When a running agent's conversation last moved; one not seen in any app counts as now. */
+  function agentRecent(agent: Agent): number {
+    const session = field.projects
+      .flatMap((app) => app.sessions)
+      .find((s) => s.id === agent.sessionId);
+    return session ? Date.parse(session.lastAt) : Date.now();
+  }
+
   function agentRow(agent: Agent): Row {
     // One in someone's terminal stays there: two Claudes on one conversation clash.
     const locked = agent.kind === "interactive" || !agent.id;
@@ -55,6 +65,7 @@
       title: agent.name,
       line: t(locked ? "sessions.outside.running" : LINE[agent.state]),
       mood: MOOD[agent.state],
+      recent: agentRecent(agent),
       locked,
       open: () => show(terms.openAgent(agent.id ?? "")),
       remove: () => terms.remove(agent.sessionId ?? agent.id ?? "", agent.id),
@@ -68,18 +79,19 @@
       title: session.title ?? null,
       line: t("sessions.outside.open", { ago: ago(session.lastAt, "en") }),
       mood: "resting",
+      recent: Date.parse(session.lastAt),
       locked: false,
       open: () => show(terms.start(app.project.id, "claude", { resume: session.id })),
       remove: () => terms.remove(session.id),
     };
   }
 
-  // Agents Claude runs now come first, the ones waiting for the person on top; then the recent
-  // conversations that ended. Whatever is already open in this window is left out.
+  // Agents Claude runs now and recent conversations that ended, most recent first. Whatever is
+  // already open in this window is left out.
   const live = $derived(
-    terms.agents
-      .filter((a) => !terms.byId(a.id) && !terms.byId(a.sessionId) && !deleted(a.sessionId ?? a.id))
-      .sort((a, b) => Number(b.state === "blocked") - Number(a.state === "blocked")),
+    terms.agents.filter(
+      (a) => !terms.byId(a.id) && !terms.byId(a.sessionId) && !deleted(a.sessionId ?? a.id),
+    ),
   );
   const past = $derived(
     field.projects
@@ -91,8 +103,7 @@
           !deleted(session.id) &&
           !terms.agents.some((a) => a.sessionId === session.id) &&
           Date.now() - Date.parse(session.lastAt) < OUTSIDE_WINDOW_MS,
-      )
-      .sort((a, b) => b.session.lastAt.localeCompare(a.session.lastAt)),
+      ),
   );
   /** Deletes the chosen rows one by one: each delete rewrites the same config. */
   async function removeAll(keys: string[]) {
@@ -100,10 +111,9 @@
   }
 
   const rows = $derived<Row[]>(
-    [...live.map(agentRow), ...past.map(({ app, session }) => pastRow(app, session))].slice(
-      0,
-      OUTSIDE_MAX,
-    ),
+    [...live.map(agentRow), ...past.map(({ app, session }) => pastRow(app, session))]
+      .sort((a, b) => b.recent - a.recent)
+      .slice(0, OUTSIDE_MAX),
   );
   let opening = $state<string | null>(null);
   const GROUP = "outside";

@@ -121,6 +121,7 @@ export const en = {
   "details.title": "title",
   "details.oneLiner": "one-liner",
   "details.domain": "domain",
+  "details.category": "category",
   "details.owner": "owner",
   "details.collaborators": "collaborators",
   "details.repo": "github repo",
@@ -303,6 +304,9 @@ export const en = {
   "note.saved": "Saved to the notebook",
   // field
   "field.sub": "every project, one board",
+  "field.category.all": "All",
+  "field.category.none": "Uncategorized",
+  "field.category.label": "Categories",
   "tile.waiting": "on: {w} · {s}",
   // project page
   "back.to": "← {where}",

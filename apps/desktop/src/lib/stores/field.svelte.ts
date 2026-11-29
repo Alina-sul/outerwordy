@@ -89,6 +89,12 @@ class FieldStore {
     return [view.project.owner, ...view.project.collaborators].filter((l) => l !== this.login);
   }
 
+  /** Every category a project here uses, alphabetically. */
+  get categories(): string[] {
+    const named = this.projects.map((p) => p.project.category?.trim()).filter((c) => !!c);
+    return [...new Set(named as string[])].sort((a, b) => a.localeCompare(b));
+  }
+
   /** The visible projects in one stage, most recently touched first. */
   byStage(stage: Stage): ProjectView[] {
     return this.visible

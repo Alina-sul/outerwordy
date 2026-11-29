@@ -47,7 +47,7 @@ the session's state), the real Claude terminal, a Notes tab, Compact and Fresh s
 memory meter, and three reading buttons under the terminal. The rail opens with the signed-in
 account, the plan's 5-hour and weekly limits and "what uses the most" (open sessions by memory);
 each rail section has Select for deleting several sessions at once; a row in Needs you can go to a collapsed "Not today" under it (no alerts until tomorrow or until it works again, `stores/notToday.svelte.ts`), and a search box filters them all (older ended conversations too while it holds text). « or ⌘\ hides the rail. The top bar holds Sessions, Daily
-moves (Today: pick projects, Claude drafts their moves), Apps (with Analyze apps and Add idea
+moves (Today: pick projects, Claude drafts their moves), Apps (category chips on top filter the lanes, from each project's free-text `category`; Analyze apps and Add idea
 from chat), Optimize Claude (the Coach) and Hatchery, the bell and New session; Review, Discover,
 List and Settings are behind ≡. × on a session deletes it (stops a background agent too); "no
 for good" choices live in the config's `dismissed` list.

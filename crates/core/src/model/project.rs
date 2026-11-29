@@ -79,6 +79,9 @@ pub struct Project {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     pub domain: Domain,
+    /// The person's own grouping on the Apps screen ("Elektron", "Web"). Free text, unlike `domain`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
     pub owner: String,
     #[serde(default)]
     pub collaborators: Vec<String>,

@@ -16,6 +16,7 @@
   let title = $state(start.title);
   let oneLiner = $state(start.oneLiner ?? "");
   let domain = $state(start.domain);
+  let category = $state(start.category ?? "");
   let owner = $state(start.owner);
   let collaborators = $state(start.collaborators.join(", "));
   let repo = $state(start.repo ?? "");
@@ -34,6 +35,7 @@
       title: title.trim() || project.title,
       oneLiner: oneLiner.trim() || undefined,
       domain,
+      category: category.trim() || undefined,
       owner: owner.trim() || project.owner,
       collaborators: list(collaborators),
       repo: repo.trim() || undefined,
@@ -65,6 +67,17 @@
       {#each DOMAINS as d (d)}<option value={d}>{t(`domain.${d}` as Key)}</option>{/each}
     </select>
   </label>
+  <label
+    ><span class="mono">{t("details.category")}</span><input
+      id="d-category"
+      bind:value={category}
+      list="d-categories"
+      dir="auto"
+    /></label
+  >
+  <datalist id="d-categories">
+    {#each field.categories as c (c)}<option value={c}></option>{/each}
+  </datalist>
   <label
     ><span class="mono">{t("details.owner")}</span><input id="d-owner" bind:value={owner} /></label
   >

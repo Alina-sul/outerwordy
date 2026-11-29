@@ -297,4 +297,13 @@ mod tests {
         let e = env(r#"{"schema":"outerwordy/v1","op":"archive","project":{"id":"p","title":"P","domain":"web"}}"#);
         assert!(apply_envelope(None, &e, "a", "cli").unwrap().archived);
     }
+
+    #[test]
+    fn category_is_set_and_cleared_like_any_scalar() {
+        let e = env(r#"{"schema":"outerwordy/v1","op":"upsert","project":{"id":"p","title":"P","domain":"web","category":"Elektron"}}"#);
+        let p1 = apply_envelope(None, &e, "a", "cli").unwrap();
+        assert_eq!(p1.category.as_deref(), Some("Elektron"));
+        let clear = env(r#"{"schema":"outerwordy/v1","op":"upsert","project":{"id":"p","category":null}}"#);
+        assert!(apply_envelope(Some(&p1), &clear, "a", "cli").unwrap().category.is_none());
+    }
 }

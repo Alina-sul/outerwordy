@@ -85,6 +85,8 @@ export interface Project {
   oneLiner?: string;
   description?: string;
   domain: Domain;
+  /** The person's own grouping on the Apps screen; free text. */
+  category?: string;
   owner: string;
   collaborators: string[];
   next?: string;

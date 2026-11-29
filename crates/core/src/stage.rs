@@ -77,6 +77,7 @@ mod tests {
             title: "X".into(),
             one_liner: None,
             domain: Domain::Software,
+            category: None,
             owner: "alina".into(),
             collaborators: vec![],
             next: None,

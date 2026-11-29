@@ -1,7 +1,7 @@
 # First run
 
 There is no first-run card any more (removed in 0.7.0). Each step has a permanent home: new repos
-on this Mac are under ≡ → Discover; **Analyze apps** and **Ideas from ChatGPT** are buttons at the
+on this Mac are under ≡ → Discover; **Analyze apps** and **Add idea from chat** are buttons at the
 top of Apps (`components/field/`, analysis state in `stores/assess.svelte.ts`, so a long analysis
 keeps running while you look elsewhere). An analysis you apply or dismiss is saved in the config's
 `dismissed` list and that app is not offered for analysis again.
@@ -19,13 +19,13 @@ none exists here) and lists the ones that are not projects yet. **Choose my proj
 list; adding one makes it a project you own. A project that already exists and has a clone on
 this Mac finds its folder by itself, by GitHub repo or folder name.
 
-## 2. Ideas only ChatGPT remembers
+## 2. A new project from a chat
 
-**Copy the prompt** puts a prompt on the clipboard (`apps/desktop/src/lib/chatgptPrompt.ts`). It
-names your existing projects, so ChatGPT adds to them instead of making doubles, and asks for one
-file, `outerwordy-import.json`: a JSON list of `outerwordy/v1` envelopes. **Import the file**
-opens the Paste sheet; choose the file, read the preview, apply. From the terminal:
-`ow paste outerwordy-import.json --dry-run`, then without `--dry-run`.
+**Add idea from chat** takes a pasted ChatGPT conversation or prompt and opens a Claude session,
+outside every app, whose first message (`apps/desktop/src/lib/ideaPrompt.ts`) asks it to plan the
+new project before any code, follow the team's new-project rules, and register the folder with
+`ow add`. An older ChatGPT export (`outerwordy-import.json`, a JSON list of `outerwordy/v1`
+envelopes) still imports through the Paste sheet or `ow paste <file> --dry-run`.
 
 ## 3. Where each project really stands
 

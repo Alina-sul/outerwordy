@@ -3,12 +3,12 @@
   import { field } from "$lib/stores/field.svelte";
   import { t } from "$lib/i18n/index.svelte";
   import AnalyzePanel from "./AnalyzePanel.svelte";
-  import ChatgptPanel from "./ChatgptPanel.svelte";
+  import IdeaPanel from "./IdeaPanel.svelte";
   import Lane from "./Lane.svelte";
 
-  /** The tool open above the lanes; both bring outside knowledge about the apps in. */
-  let tool = $state<"analyze" | "chatgpt" | null>(null);
-  const toggle = (next: "analyze" | "chatgpt") => (tool = tool === next ? null : next);
+  /** The tool open above the lanes: an analysis of the apps here, or a new one from a chat. */
+  let tool = $state<"analyze" | "idea" | null>(null);
+  const toggle = (next: "analyze" | "idea") => (tool = tool === next ? null : next);
 </script>
 
 <section class="screen">
@@ -26,13 +26,13 @@
     >
     <button
       class="btn t sm"
-      class:on={tool === "chatgpt"}
-      aria-pressed={tool === "chatgpt"}
+      class:on={tool === "idea"}
+      aria-pressed={tool === "idea"}
       style="--c:var(--pink)"
-      onclick={() => toggle("chatgpt")}>{t("chatgpt.title")}</button
+      onclick={() => toggle("idea")}>{t("idea.title")}</button
     >
   </div>
-  {#if tool === "analyze"}<AnalyzePanel />{:else if tool === "chatgpt"}<ChatgptPanel />{/if}
+  {#if tool === "analyze"}<AnalyzePanel />{:else if tool === "idea"}<IdeaPanel />{/if}
   {#each STAGES as stage (stage)}
     <Lane {stage} projects={field.byStage(stage)} />
   {/each}

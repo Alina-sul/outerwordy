@@ -36,8 +36,8 @@ crates/core      ow-core: model, derived stage, sigil (creature) generator, patc
                  Claude session scanner, terminal launcher, session notes, Coach scan, config
 crates/cli       ow: thin argument parsing over the core
 apps/desktop     Svelte front end (src/) + Tauri shell (src-tauri/, commands over the core)
-docs/            PLAN.md (next version), DECISIONS.md, CONTRACT.md, FIRST-RUN.md (the ChatGPT
-                 import prompt, Assess, working outside the day's run), the design page exports
+docs/            PLAN.md (next version), DECISIONS.md, CONTRACT.md, FIRST-RUN.md (Add idea
+                 from chat, Assess, working outside the day's run), the design page exports
 ```
 
 ## Screens
@@ -47,8 +47,8 @@ the session's state), the real Claude terminal, a Notes tab, Compact and Fresh s
 memory meter, and three reading buttons under the terminal. The rail opens with the signed-in
 account, the plan's 5-hour and weekly limits and "what uses the most" (open sessions by memory);
 each rail section has Select for deleting several sessions at once. « or ⌘\ hides the rail. The top bar holds Sessions, Daily
-moves (Today: pick projects, Claude drafts their moves), Apps (with Analyze apps and Ideas from
-ChatGPT), Optimize Claude (the Coach) and Hatchery, the bell and New session; Review, Discover,
+moves (Today: pick projects, Claude drafts their moves), Apps (with Analyze apps and Add idea
+from chat), Optimize Claude (the Coach) and Hatchery, the bell and New session; Review, Discover,
 List and Settings are behind ≡. × on a session deletes it (stops a background agent too); "no
 for good" choices live in the config's `dismissed` list.
 The redesign and its evidence: `docs/DECISIONS.md` (2026-11-25) and

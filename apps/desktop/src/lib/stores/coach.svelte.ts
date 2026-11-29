@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { promptFor } from "$lib/coach/prompts";
+import { habitsPrompt, promptFor } from "$lib/coach/prompts";
 import type { Finding } from "$lib/coach/types";
 import { field } from "./field.svelte";
 import { nav } from "./nav.svelte";
@@ -96,14 +96,47 @@ class CoachStore {
    * screen. Returns false when it could not start (`terms.error` says why).
    */
   async create(finding: Finding): Promise<boolean> {
-    const host = this.hostOf(finding);
-    if (!host) return false;
-    const term = await terms.start(host, "claude", { prompt: promptFor(finding, terms.list) });
-    if (!term) return false;
-    this.snooze(finding.id);
-    terms.focus(term.id);
+    const termId = await this.start([finding], promptFor(finding, terms.list));
+    if (termId) this.show(termId);
+    return termId !== null;
+  }
+
+  /**
+   * "Optimize all": every open suggestion at once. The habits share one session and one
+   * shared-config pull request; each per-app suggestion gets a session in its own app.
+   * Returns how many sessions could not start.
+   */
+  async createAll(): Promise<number> {
+    const open = this.open;
+    const habits = open.filter((f) => !f.project);
+    const jobs = open
+      .filter((f) => f.project)
+      .map((f) => ({ findings: [f], prompt: promptFor(f, terms.list) }));
+    if (habits.length) jobs.unshift({ findings: habits, prompt: habitsPrompt(habits) });
+    const started: string[] = [];
+    for (const job of jobs) {
+      const termId = await this.start(job.findings, job.prompt);
+      if (termId) started.push(termId);
+    }
+    const [first] = started;
+    if (first) this.show(first);
+    return jobs.length - started.length;
+  }
+
+  /** Starts one session for findings that share a host, and hides them while it works. */
+  private async start(findings: Finding[], prompt: string): Promise<string | null> {
+    const [lead] = findings;
+    const host = lead && this.hostOf(lead);
+    if (!host) return null;
+    const term = await terms.start(host, "claude", { prompt });
+    if (!term) return null;
+    for (const f of findings) this.snooze(f.id);
+    return term.id;
+  }
+
+  private show(termId: string): void {
+    terms.focus(termId);
     nav.go("sessions");
-    return true;
   }
 }
 

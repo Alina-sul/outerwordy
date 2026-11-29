@@ -19,6 +19,8 @@
   const perApp = (f: Finding) => f.kind === "claudeMd" || f.kind === "supervisor";
   /** The finding being turned into a session, so its button cannot be pressed twice. */
   let starting = $state<string | null>(null);
+  /** `starting` while "Optimize all" runs, which holds every card's button. */
+  const ALL = "*";
   /** The finding whose details are open; one at a time keeps the grid readable. */
   let opened = $state<string | null>(null);
   const toggle = (id: string) => (opened = opened === id ? null : id);
@@ -40,6 +42,12 @@
     starting = null;
   }
 
+  async function createAll() {
+    starting = ALL;
+    if (await coach.createAll()) field.say(terms.error ?? t("coach.failed"));
+    starting = null;
+  }
+
   // Opening the screen looks again: a rule added a minute ago should already be gone from it.
   onMount(() => void coach.load());
 </script>
@@ -48,6 +56,11 @@
   <div class="head">
     <h2><b>▶</b> {t("nav.coach")}</h2>
     <p>{t("coach.sub")}</p>
+    {#if coach.open.length > 1}
+      <button class="btn fin all" disabled={starting !== null} onclick={createAll}
+        >{t("coach.all", { n: coach.open.length })}</button
+      >
+    {/if}
   </div>
   {#if coach.error}<p class="mono" dir="auto">{coach.error}</p>{/if}
   {#if !coach.open.length}
@@ -103,7 +116,7 @@
           <div class="row acts">
             <button
               class="btn fin"
-              disabled={starting === finding.id}
+              disabled={starting === finding.id || starting === ALL}
               onclick={() => create(finding)}>{t("coach.create")}</button
             >
             <button class="btn ghost" onclick={() => coach.snooze(finding.id)}
@@ -121,6 +134,9 @@
 </div>
 
 <style>
+  .all {
+    margin-block-start: 10px;
+  }
   .page {
     padding: 20px 22px 26px;
     display: flex;

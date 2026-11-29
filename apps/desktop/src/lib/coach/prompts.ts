@@ -52,16 +52,27 @@ Do not change code yourself and do not type into the other sessions. Keep your o
 /** The exact line a habit adds to the shared rules, shown before the person accepts it. */
 export const ruleOf = (id: HabitId): string => RULES[id];
 
-const habitPrompt = ({ id, sessions, examples }: Finding): string =>
-  `The owner keeps typing the same instruction into their requests (${sessions} sessions so far). Make it a standing rule so they never have to type it again.
+/**
+ * One session for one or more habits: every rule line, skill and subagent lands in the same
+ * shared-config pull request, so accepting several does not open a pull request each.
+ */
+export function habitsPrompt(habits: Finding[]): string {
+  const one = habits.length === 1;
+  const sessions = Math.max(...habits.map((h) => h.sessions));
+  const rules = habits
+    .map(({ id }) => `${one ? "" : "- "}${RULES[id as HabitId]} <!-- outerwordy:${id} -->`)
+    .join("\n");
+  const extras = habits.map(({ id, examples }) => extraTask(id as HabitId, examples)).join("");
+  return `The owner keeps typing the same ${one ? "instruction" : "instructions"} into their requests (${one ? "" : "up to "}${sessions} sessions so far). Make ${one ? "it a standing rule" : "them standing rules"} so they never have to type ${one ? "it" : "them"} again.
 
 ${SHARED_CONFIG}
 
-Add this rule to global/CLAUDE.md, in the section it belongs to and in the file's own style. End the line with the comment <!-- outerwordy:${id} --> so the app knows it exists:
+Add ${one ? "this rule" : "these rules"} to global/CLAUDE.md, ${one ? "in the section it belongs to" : "each in the section it belongs to"} and in the file's own style. Keep the <!-- outerwordy:… --> comment at the end of each line exactly as given, so the app knows the rule exists:
 
-${RULES[id as HabitId]}
-${extraTask(id as HabitId, examples)}
-Finish with two short plain sentences: what you added and the pull request link.`;
+${rules}
+${extras}
+Use one branch and one pull request for all of it. Finish with two short plain sentences: what you added and the pull request link.`;
+}
 
 const CLAUDE_MD_PROMPT = `This project has no CLAUDE.md, so every Claude session starts cold here. Write one.
 
@@ -86,5 +97,5 @@ export function promptFor(finding: Finding, open: Term[]): string {
     return supervisorPrompt(
       open.filter((term) => term.kind === "claude" && term.project === finding.project),
     );
-  return habitPrompt(finding);
+  return habitsPrompt([finding]);
 }

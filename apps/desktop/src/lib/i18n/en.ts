@@ -531,6 +531,7 @@ export const en = {
   "coach.empty": "Nothing to suggest right now.",
   "coach.create": "Create it",
   "coach.later": "Not now",
+  "coach.all": "Optimize all ({n})",
   "coach.never": "Never suggest this",
   "coach.more": "Details",
   "coach.less": "Less",

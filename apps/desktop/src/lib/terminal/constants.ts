@@ -46,6 +46,8 @@ export const OUTSIDE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 export const OUTSIDE_MAX = 8;
 /** How often Claude's agents list is read again. */
 export const AGENTS_REFRESH_MS = 5000;
+/** How long a terminal stays quiet before its screen is read (an agent pane, for its name). */
+export const SCREEN_SETTLE_MS = 400;
 /** How often the account and plan limits are read again; sessions save new limits each reply. */
 export const USAGE_REFRESH_MS = 30_000;
 /** What the account buttons type into a shell: Claude's own sign-in, which opens the browser. */

@@ -51,6 +51,7 @@
       id={term.id}
       onexit={(code) => (stopped = { code })}
       onerror={(error) => (stopped = { error })}
+      onscreen={term.kind === "agent" ? (lines) => terms.readAgentScreen(term, lines) : undefined}
     />
   {/key}
   {#if stopped}

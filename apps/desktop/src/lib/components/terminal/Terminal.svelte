@@ -10,6 +10,7 @@
     TERMINAL_FONT_SIZE,
     TERMINAL_FOREGROUND,
     TERMINAL_SCROLLBACK,
+    SCREEN_SETTLE_MS,
   } from "$lib/terminal/constants";
 
   interface Props {
@@ -19,9 +20,11 @@
     onexit?: (code: number) => void;
     /** Called when attaching fails, with the reason. */
     onerror?: (message: string) => void;
+    /** Given the visible lines once output pauses, for a caller that reads the screen. */
+    onscreen?: (lines: string[]) => void;
   }
 
-  let { id, onexit, onerror }: Props = $props();
+  let { id, onexit, onerror, onscreen }: Props = $props();
   let host: HTMLDivElement;
 
   onMount(() => {
@@ -39,9 +42,23 @@
     term.open(host);
     fit.fit();
 
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    const readScreen = () => {
+      const buffer = term.buffer.active;
+      const lines: string[] = [];
+      for (let row = 0; row < term.rows; row++)
+        lines.push(buffer.getLine(buffer.viewportY + row)?.translateToString(true) ?? "");
+      onscreen?.(lines);
+    };
+    const written = () => {
+      if (!onscreen) return;
+      clearTimeout(settle);
+      settle = setTimeout(readScreen, SCREEN_SETTLE_MS);
+    };
+
     api
       .termAttach(id, term.cols, term.rows, {
-        onOutput: (bytes) => term.write(bytes),
+        onOutput: (bytes) => term.write(bytes, written),
         onExit: (code) => onexit?.(code),
       })
       .catch((e: unknown) => onerror?.(String(e)));
@@ -54,6 +71,7 @@
     term.focus();
 
     return () => {
+      clearTimeout(settle);
       observer.disconnect();
       typing.dispose();
       resizing.dispose();

@@ -1,5 +1,6 @@
 import * as api from "$lib/terminal/api";
 import { COMPACT_COMMAND, ENTER_AFTER_MS, FRESH_PROMPT, KEY_ENTER } from "$lib/terminal/constants";
+import { shownAgent } from "$lib/terminal/agentScreen";
 import { activityOf, needLine } from "$lib/terminal/describe";
 import { t } from "$lib/i18n/index.svelte";
 import { field } from "$lib/stores/field.svelte";
@@ -22,6 +23,8 @@ class TermStore {
   private handed = $state<Record<string, string>>({});
   /** Sessions seen ending a turn since they last started working. */
   private turnEnded = $state<Record<string, boolean>>({});
+  /** For an agent pane: the agent it was switched to inside Claude's agents view, by term id. */
+  private agentShown = $state<Record<string, string>>({});
   /** Sessions whose finished turn the person has not looked at yet. */
   private unseen = $state<Record<string, boolean>>({});
   /** The session the Sessions screen shows, when one was picked. */
@@ -98,7 +101,16 @@ class TermStore {
 
   /** The conversation a terminal shows now: its own, or one switched to inside Claude. */
   shownSession(term: Term): string {
-    return term.state?.sessionId ?? term.id;
+    if (term.kind !== "agent") return term.state?.sessionId ?? term.id;
+    const id = this.agentShown[term.id] ?? term.id;
+    return this.agents.find((a) => a.id === id)?.sessionId ?? id;
+  }
+
+  /** Notes which agent an attached pane shows now, from the name on its screen. */
+  readAgentScreen(term: Term, lines: string[]): void {
+    const current = this.agentShown[term.id] ?? term.id;
+    const shown = shownAgent(lines, this.agents, current);
+    if (shown && shown !== current) this.agentShown = { ...this.agentShown, [term.id]: shown };
   }
 
   /** Whether a conversation is on screen in one of this window's terminals. */
@@ -111,6 +123,7 @@ class TermStore {
    * `null` while it shows its own conversation.
    */
   switchedTo(term: Term): { project: string; title: string | null } | null {
+    if (term.kind === "agent" && (this.agentShown[term.id] ?? term.id) === term.id) return null;
     const id = this.shownSession(term);
     if (id === term.id) return null;
     const agent = this.agents.find((a) => a.sessionId === id);

@@ -97,12 +97,16 @@ fn hook(raw: &[String]) {
     let _ = session_state::record(&session_state::dir(), term, event, &payload);
 }
 
-/// `ow statusline`: Claude Code's status line in a session the app started, with the session's
-/// JSON on stdin. Saves the plan's limits for the window and prints them under the prompt.
-fn statusline() {
+/// `ow statusline --term <id>`: Claude Code's status line in a session the app started, with the
+/// session's JSON on stdin. Saves the plan's limits and which conversation the terminal shows,
+/// and prints the limits under the prompt.
+fn statusline(raw: &[String]) {
     let mut text = String::new();
     let _ = std::io::stdin().read_to_string(&mut text);
     let payload = serde_json::from_str(&text).unwrap_or(serde_json::Value::Null);
+    if let Some(term) = raw.iter().position(|a| a == "--term").and_then(|i| raw.get(i + 1)) {
+        let _ = session_state::record_shown(&session_state::dir(), term, &payload);
+    }
     if let Ok(line) = usage::record(&usage::file(), &payload) {
         println!("{line}");
     }
@@ -117,7 +121,7 @@ fn run() -> Result<()> {
             return Ok(());
         }
         Some("statusline") => {
-            statusline();
+            statusline(&raw[1..]);
             return Ok(());
         }
         _ => {}

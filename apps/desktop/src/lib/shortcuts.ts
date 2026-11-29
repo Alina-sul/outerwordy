@@ -37,6 +37,7 @@ function command(e: KeyboardEvent): boolean {
   else if (key === "k") nav.overlay = "jump";
   else if (key === "n") nav.overlay = "new";
   else if (key === "j") nextWaiting();
+  else if (key === "\\") nav.toggleRail();
   else if (key === "enter" && open)
     void field.continueInTerminal(open.project.id, open.sessions[0]?.id);
   else return false;

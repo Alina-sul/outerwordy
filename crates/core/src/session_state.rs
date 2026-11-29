@@ -70,6 +70,9 @@ pub struct SessionState {
     pub todos: Vec<Todo>,
     /// Where Claude Code keeps this conversation, for reading its latest message back.
     pub transcript: Option<String>,
+    /// The conversation the terminal shows now. It starts as the terminal's own and changes when
+    /// the person resumes another one or switches to an agent inside Claude.
+    pub session_id: Option<String>,
     pub at: Option<DateTime<Utc>>,
 }
 
@@ -194,18 +197,43 @@ pub fn forget(dir: &Path, term: &str) {
 /// One hook call, start to finish: fold the event in, refresh the context size, write the file.
 pub fn record(dir: &Path, term: &str, event: &str, payload: &Value) -> crate::Result<SessionState> {
     let mut state = reduce(load(dir, term), term, event, payload, Utc::now());
+    follow_conversation(&mut state, payload);
+    save(dir, &state)?;
+    Ok(state)
+}
+
+/// Takes the conversation, its transcript and its context size from a payload that names them.
+fn follow_conversation(state: &mut SessionState, payload: &Value) {
+    if let Some(id) = payload.get("session_id").and_then(Value::as_str) {
+        state.session_id = Some(id.to_owned());
+    }
     if let Some(path) = payload.get("transcript_path").and_then(Value::as_str) {
         state.transcript = Some(path.to_owned());
         if let Some(tokens) = context_tokens(Path::new(path)) {
             state.context_tokens = Some(tokens);
         }
     }
+}
+
+/// One status line call: notes which conversation the terminal shows. It runs after every
+/// update, so the file is written only when the conversation changed.
+pub fn record_shown(dir: &Path, term: &str, payload: &Value) -> crate::Result<()> {
+    let Some(id) = payload.get("session_id").and_then(Value::as_str) else { return Ok(()) };
+    let mut state = load(dir, term).unwrap_or_else(|| SessionState { term: term.to_owned(), ..SessionState::default() });
+    if state.session_id.as_deref() == Some(id) {
+        return Ok(());
+    }
+    follow_conversation(&mut state, payload);
+    save(dir, &state)
+}
+
+fn save(dir: &Path, state: &SessionState) -> crate::Result<()> {
     fs::create_dir_all(dir)?;
     // Write then rename, so the window never reads half a file.
-    let tmp = dir.join(format!(".{term}.tmp"));
-    fs::write(&tmp, serde_json::to_string(&state)?)?;
-    fs::rename(tmp, file(dir, term))?;
-    Ok(state)
+    let tmp = dir.join(format!(".{}.tmp", state.term));
+    fs::write(&tmp, serde_json::to_string(state)?)?;
+    fs::rename(tmp, file(dir, &state.term))?;
+    Ok(())
 }
 
 fn shell_quote(s: &str) -> String {
@@ -227,7 +255,7 @@ pub fn hook_settings(ow: &Path, term: &str) -> String {
             ((*event).to_owned(), json!([entry]))
         })
         .collect();
-    let status_line = json!({ "type": "command", "command": format!("{ow_quoted} statusline") });
+    let status_line = json!({ "type": "command", "command": format!("{ow_quoted} statusline --term {}", shell_quote(term)) });
     json!({ "hooks": hooks, "statusLine": status_line }).to_string()
 }
 
@@ -237,6 +265,17 @@ mod tests {
 
     fn step(prev: Option<SessionState>, event: &str, payload: Value) -> SessionState {
         reduce(prev, "t1", event, &payload, Utc::now())
+    }
+
+    #[test]
+    fn the_status_line_follows_a_switch_to_another_conversation() {
+        let dir = std::env::temp_dir().join(format!("ow-shown-{}", std::process::id()));
+        record(&dir, "t1", "SessionStart", &json!({ "session_id": "t1" })).unwrap();
+        record_shown(&dir, "t1", &json!({ "session_id": "other" })).unwrap();
+        let state = load(&dir, "t1").unwrap();
+        assert_eq!(state.session_id.as_deref(), Some("other"));
+        assert_eq!(state.activity, Activity::Idle);
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -310,6 +349,6 @@ mod tests {
         assert_eq!(v["hooks"]["Stop"][0]["hooks"][0]["command"], "'/Applications/Outer wordy.app/ow' hook Stop --term 'abc'");
         assert_eq!(v["hooks"]["PreToolUse"][0]["matcher"], "*");
         assert!(v["hooks"]["Stop"][0].get("matcher").is_none());
-        assert_eq!(v["statusLine"]["command"], "'/Applications/Outer wordy.app/ow' statusline");
+        assert_eq!(v["statusLine"]["command"], "'/Applications/Outer wordy.app/ow' statusline --term 'abc'");
     }
 }

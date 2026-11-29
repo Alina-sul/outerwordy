@@ -46,7 +46,7 @@ Sessions is home: a rail of sessions grouped by what each needs (creature = the 
 the session's state), the real Claude terminal, a Notes tab, Compact and Fresh start beside the
 memory meter, and three reading buttons under the terminal. The rail opens with the signed-in
 account, the plan's 5-hour and weekly limits and "what uses the most" (open sessions by memory);
-each rail section has Select for deleting several sessions at once. The top bar holds Sessions, Daily
+each rail section has Select for deleting several sessions at once. « or ⌘\ hides the rail. The top bar holds Sessions, Daily
 moves (Today: pick projects, Claude drafts their moves), Apps (with Analyze apps and Ideas from
 ChatGPT), Optimize Claude (the Coach) and Hatchery, the bell and New session; Review, Discover,
 List and Settings are behind ≡. × on a session deletes it (stops a background agent too); "no
@@ -87,6 +87,8 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
   `--settings` that runs `ow statusline`, which saves `rate_limits` to `~/.outerwordy/usage.json`
   (`usage.rs`); the account is `claude auth status --json`. Claude Code reports no per-model
   (Fable) limit, so the rail says so instead of guessing. The user's own settings stay untouched.
+  The same status line (`--term <id>`) records which conversation a terminal shows, so a
+  switch inside Claude (resume, agents view) retitles that rail row (`terms.shownSession`).
   Switch account / Sign out / Sign in type `claude auth …` into a shell on screen; limits saved
   under a previous account are dropped (`usage-account.json`).
 - **The Coach makes no model call.** `coach.rs` counts phrases in `~/.claude/history.jsonl`, looks

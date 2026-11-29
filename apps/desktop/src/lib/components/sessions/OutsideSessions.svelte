@@ -90,7 +90,11 @@
   // already open in this window is left out.
   const live = $derived(
     terms.agents.filter(
-      (a) => !terms.byId(a.id) && !terms.byId(a.sessionId) && !deleted(a.sessionId ?? a.id),
+      (a) =>
+        !terms.byId(a.id) &&
+        !terms.byId(a.sessionId) &&
+        !terms.showing(a.sessionId) &&
+        !deleted(a.sessionId ?? a.id),
     ),
   );
   const past = $derived(
@@ -100,6 +104,7 @@
         ({ session }) =>
           !session.running &&
           !terms.byId(session.id) &&
+          !terms.showing(session.id) &&
           !deleted(session.id) &&
           !terms.agents.some((a) => a.sessionId === session.id) &&
           Date.now() - Date.parse(session.lastAt) < OUTSIDE_WINDOW_MS,

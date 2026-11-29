@@ -460,6 +460,8 @@ export const en = {
   "sessions.delete.keep": "Keep",
   "sessions.delete.ask": "Delete this session?",
   "sessions.delete.title": "Delete this session: Claude stops and it leaves every list",
+  "sessions.rail.hide": "Hide the sessions list",
+  "sessions.rail.show": "Show the sessions list",
   "sessions.bulk.select": "Select…",
   "sessions.bulk.select.title": "Choose sessions in this section and delete them together",
   "sessions.bulk.all": "Select all",

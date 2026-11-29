@@ -32,6 +32,17 @@ const same = (a: Place, b: Place): boolean =>
   a.screen === b.screen && (a.screen !== "project" || (b.screen === "project" && a.id === b.id));
 
 /** Where the window is and how it got there. Knows ids only; the data lives in the field store. */
+const RAIL_KEY = "ow.sessions.railHidden";
+
+/** A remembered yes/no; no when storage cannot be read. */
+function readFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
 class NavStore {
   /** Places visited, oldest first; `cursor` points at the one on screen. */
   private history = $state<Place[]>([{ screen: HOME }]);
@@ -45,6 +56,18 @@ class NavStore {
   overlay = $state<Overlay | null>(null);
   /** Whose day Today shows: `null` is mine, a login is that person's, read-only. */
   viewer = $state<string | null>(null);
+  /** Whether the Sessions rail is tucked away, so the terminal takes the whole width. */
+  railHidden = $state(readFlag(RAIL_KEY));
+
+  /** Shows or hides the Sessions rail; remembered on this Mac. */
+  toggleRail(): void {
+    this.railHidden = !this.railHidden;
+    try {
+      localStorage.setItem(RAIL_KEY, this.railHidden ? "1" : "");
+    } catch {
+      // Without storage the choice lasts until the window closes.
+    }
+  }
 
   /** The place on screen. */
   get place(): Place {

@@ -33,7 +33,7 @@
   }
 
   const shown = $derived(terms.byId(terms.current) ?? terms.needing[0] ?? terms.list[0] ?? null);
-  const view = $derived(shown ? field.find(shown.project) : undefined);
+  const view = $derived(shown ? field.find(terms.shownApp(shown)) : undefined);
   const advised = $derived(shown ? advice(shown) : null);
   const thousands = $derived(Math.round((shown?.state?.contextTokens ?? 0) / 1000));
 
@@ -69,8 +69,8 @@
     <div class="outside"><OutsideSessions /></div>
   </div>
 {:else}
-  <div class="sx">
-    <aside class="rail">
+  <div class="sx" class:bare={nav.railHidden}>
+    <aside class="rail" hidden={nav.railHidden}>
       <UsagePanel />
       {#each groups as group (group.mood)}
         {@const list = terms.list
@@ -87,7 +87,7 @@
             {#each list as term (term.id)}
               <SessionRow
                 {term}
-                view={field.find(term.project)}
+                view={field.find(terms.shownApp(term))}
                 mood={group.mood}
                 on={term.id === shown.id}
                 choosing={bulk.choosing(group.mood)}
@@ -105,12 +105,20 @@
     </aside>
     <section class="main">
       <div class="head2">
+        <button
+          class="btn quiet sm railbtn"
+          title={t(nav.railHidden ? "sessions.rail.show" : "sessions.rail.hide")}
+          aria-label={t(nav.railHidden ? "sessions.rail.show" : "sessions.rail.hide")}
+          aria-expanded={!nav.railHidden}
+          onclick={() => nav.toggleRail()}>{nav.railHidden ? "»" : "«"} <kbd>⌘\</kbd></button
+        >
         <Monster {view} mood={moodOf(shown)} px={5} />
         <div class="title">
           <span class="mono"
-            ><bdi>{view?.project.title ?? (shown.project || t("sessions.noApp"))}</bdi></span
+            ><bdi>{view?.project.title ?? (terms.shownApp(shown) || t("sessions.noApp"))}</bdi
+            ></span
           >
-          <b dir="auto">{shown.goal ?? t("sessions.noGoal")}</b>
+          <b dir="auto">{terms.shownGoal(shown) ?? t("sessions.noGoal")}</b>
         </div>
         <MemoryMeter term={shown} />
       </div>
@@ -140,7 +148,9 @@
         <span class="tools">
           <StatePill term={shown} />
           {#if view}
-            <button class="btn quiet sm" onclick={() => nav.openProject(shown.project, "session")}
+            <button
+              class="btn quiet sm"
+              onclick={() => nav.openProject(terms.shownApp(shown), "session")}
               >{t("sessions.app")}</button
             >
           {/if}
@@ -168,6 +178,16 @@
     display: grid;
     grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
     min-block-size: 0;
+  }
+  .sx.bare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The rail's own display rule would otherwise beat the hidden attribute. */
+  .rail[hidden] {
+    display: none;
+  }
+  .railbtn {
+    align-self: flex-start;
   }
   .rail {
     border-inline-end: 1px solid var(--line);

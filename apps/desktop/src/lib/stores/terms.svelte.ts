@@ -96,6 +96,43 @@ class TermStore {
     return this.list.find((t) => t.id === id) ?? null;
   }
 
+  /** The conversation a terminal shows now: its own, or one switched to inside Claude. */
+  shownSession(term: Term): string {
+    return term.state?.sessionId ?? term.id;
+  }
+
+  /** Whether a conversation is on screen in one of this window's terminals. */
+  showing(sessionId: string | null): boolean {
+    return sessionId !== null && this.list.some((t) => this.shownSession(t) === sessionId);
+  }
+
+  /**
+   * What a terminal shows after a switch inside Claude: the other conversation's app and title.
+   * `null` while it shows its own conversation.
+   */
+  switchedTo(term: Term): { project: string; title: string | null } | null {
+    const id = this.shownSession(term);
+    if (id === term.id) return null;
+    const agent = this.agents.find((a) => a.sessionId === id);
+    if (agent) return { project: agent.project ?? term.project, title: agent.name };
+    for (const app of field.projects) {
+      const session = app.sessions.find((s) => s.id === id);
+      if (session) return { project: app.project.id, title: session.title ?? null };
+    }
+    return { project: term.project, title: null };
+  }
+
+  /** The app of the conversation a terminal shows now. */
+  shownApp(term: Term): string {
+    return this.switchedTo(term)?.project ?? term.project;
+  }
+
+  /** What the conversation a terminal shows now is for. */
+  shownGoal(term: Term): string | null {
+    const switched = this.switchedTo(term);
+    return switched ? switched.title : (term.goal ?? null);
+  }
+
   /** Claude sessions stopped on something only the person can give. */
   get needing(): Term[] {
     return this.list.filter((t) => t.state?.activity === "needs");

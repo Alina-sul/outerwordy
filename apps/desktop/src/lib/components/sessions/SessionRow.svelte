@@ -10,7 +10,7 @@
 
   interface Props {
     term: Term;
-    /** The app the session belongs to, when it is still a project here. */
+    /** The app of the conversation on screen, when it is still a project here. */
     view: ProjectView | undefined;
     mood: Mood;
     /** Whether this row's terminal is the one on screen. */
@@ -43,9 +43,9 @@
     <Monster {view} {mood} px={4} />
     <span class="tx">
       <span class="mono app"
-        ><bdi>{view?.project.title ?? (term.project || t("sessions.noApp"))}</bdi></span
+        ><bdi>{view?.project.title ?? (terms.shownApp(term) || t("sessions.noApp"))}</bdi></span
       >
-      <b dir="auto">{term.goal ?? t("sessions.noGoal")}</b>
+      <b dir="auto">{terms.shownGoal(term) ?? t("sessions.noGoal")}</b>
       <span class="line" dir="auto">{line}</span>
     </span>
     {#if advice(term)}

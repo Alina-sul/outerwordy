@@ -43,6 +43,8 @@ export interface SessionState {
   todos: Todo[];
   /** Where Claude Code keeps the conversation; absent until a hook has reported it. */
   transcript?: string | null;
+  /** The conversation the terminal shows now; another one after a switch inside Claude. */
+  sessionId?: string | null;
   at: string | null;
 }
 

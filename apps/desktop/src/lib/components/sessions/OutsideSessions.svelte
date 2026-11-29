@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ago } from "$lib/format";
   import { t, type Key } from "$lib/i18n/index.svelte";
+  import { matchesQuery } from "$lib/search";
   import { bulk } from "$lib/stores/bulk.svelte";
   import { field } from "$lib/stores/field.svelte";
   import { terms } from "$lib/stores/terms.svelte";
@@ -11,6 +12,13 @@
   import ChooseMark from "./ChooseMark.svelte";
   import DeleteSession from "./DeleteSession.svelte";
   import GroupHead from "./GroupHead.svelte";
+
+  interface Props {
+    /** The rail's search text; while set, older conversations are searched too. */
+    query?: string;
+  }
+  let { query = "" }: Props = $props();
+  const searching = $derived(query.trim() !== "");
 
   /** One row: an agent Claude is running now, or a recent conversation that has ended. */
   interface Row {
@@ -107,7 +115,7 @@
           !terms.showing(session.id) &&
           !deleted(session.id) &&
           !terms.agents.some((a) => a.sessionId === session.id) &&
-          Date.now() - Date.parse(session.lastAt) < OUTSIDE_WINDOW_MS,
+          (searching || Date.now() - Date.parse(session.lastAt) < OUTSIDE_WINDOW_MS),
       ),
   );
   /** Deletes the chosen rows one by one: each delete rewrites the same config. */
@@ -117,6 +125,9 @@
 
   const rows = $derived<Row[]>(
     [...live.map(agentRow), ...past.map(({ app, session }) => pastRow(app, session))]
+      .filter((row) =>
+        matchesQuery(query, [row.title, row.app?.project.title, row.app?.project.id]),
+      )
       .sort((a, b) => b.recent - a.recent)
       .slice(0, OUTSIDE_MAX),
   );

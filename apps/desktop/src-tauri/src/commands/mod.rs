@@ -226,7 +226,7 @@ fn load_field(state: State<AppState>) -> CmdResult<Field> {
     // A move in my hands says where I am better than a running session does.
     let mine_doing = views.iter().find_map(|v| v.moves.iter().find(|m| m.state == MoveState::Doing && m.by.as_deref() == Some(login.as_str())).map(|m| (v.project.id.clone(), m.text.clone())));
     let live_project = mine_doing.as_ref().map(|(id, _)| id.clone()).or_else(|| views.iter().find(|v| v.live).map(|v| v.project.id.clone()));
-    let machine = std::env::var("HOSTNAME").ok().or_else(|| hostname()).unwrap_or_default();
+    let machine = std::env::var("HOSTNAME").ok().or_else(hostname).unwrap_or_default();
     if presence::write(store.root(), &Presence { login: login.clone(), at: Utc::now(), project: live_project, machine, doing: mine_doing.map(|(_, text)| text) }) {
         state.sync.request("presence");
     }

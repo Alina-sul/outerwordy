@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { matchesQuery } from "$lib/search";
   import { focus } from "$lib/focus";
   import { t } from "$lib/i18n/index.svelte";
   import { field } from "$lib/stores/field.svelte";
@@ -41,11 +42,7 @@
   // person picks by hand, an app the text names is picked for them, otherwise none.
   const app = $derived(chosen === undefined ? (named(text)?.project.id ?? null) : chosen);
   const matches = $derived(
-    apps.filter((p) =>
-      [p.project.title, p.project.id].some((name) =>
-        name.toLowerCase().includes(query.trim().toLowerCase()),
-      ),
-    ),
+    apps.filter((p) => matchesQuery(query, [p.project.title, p.project.id])),
   );
 
   /** Enter in the search takes the first app it found. */

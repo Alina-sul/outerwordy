@@ -3,6 +3,7 @@
   import { bulk } from "$lib/stores/bulk.svelte";
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
+  import { matchesQuery } from "$lib/search";
   import { terms } from "$lib/stores/terms.svelte";
   import { advice, lastActive } from "$lib/terminal/describe";
   import type { Mood, Term } from "$lib/terminal/types";
@@ -25,6 +26,14 @@
   ];
   type Tab = "claude" | "notes";
   let tab = $state<Tab>("claude");
+  /** What is typed in the rail's search; empty shows every session. */
+  let query = $state("");
+
+  /** Whether a session is found by the search: its app, its goal or the conversation shown. */
+  function found(term: Term): boolean {
+    const app = terms.shownApp(term);
+    return matchesQuery(query, [app, field.find(app)?.project.title, terms.shownGoal(term)]);
+  }
 
   function moodOf(term: Term): Mood {
     const activity = terms.activity(term);
@@ -72,9 +81,18 @@
   <div class="sx" class:bare={nav.railHidden}>
     <aside class="rail" hidden={nav.railHidden}>
       <UsagePanel />
+      <input
+        class="search"
+        type="search"
+        dir="auto"
+        placeholder={t("sessions.search")}
+        aria-label={t("sessions.search")}
+        bind:value={query}
+        onkeydown={(e) => e.key === "Escape" && (query = "")}
+      />
       {#each groups as group (group.mood)}
         {@const list = terms.list
-          .filter((term) => moodOf(term) === group.mood)
+          .filter((term) => moodOf(term) === group.mood && found(term))
           .sort((a, b) => lastActive(b) - lastActive(a))}
         {#if list.length}
           <div class="grp tint" style="--c:var(--{group.color})">
@@ -98,7 +116,7 @@
           </div>
         {/if}
       {/each}
-      <OutsideSessions />
+      <OutsideSessions {query} />
       <button class="btn ghost new" onclick={() => (nav.overlay = "new")}
         >+ {t("new.button")} <kbd>⌘N</kbd></button
       >
@@ -197,6 +215,14 @@
     gap: 12px;
     overflow: auto;
     min-block-size: 0;
+  }
+  .search {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--fg);
+    font-size: 13px;
+    box-shadow: inset 0 0 0 1px var(--line2);
   }
   .grp {
     border-radius: 12px;

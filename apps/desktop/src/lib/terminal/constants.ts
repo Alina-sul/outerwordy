@@ -48,5 +48,14 @@ export const OUTSIDE_MAX = 8;
 export const AGENTS_REFRESH_MS = 5000;
 /** How often the account and plan limits are read again; sessions save new limits each reply. */
 export const USAGE_REFRESH_MS = 30_000;
+/** What the account buttons type into a shell: Claude's own sign-in, which opens the browser. */
+export const AUTH_COMMANDS = {
+  switch: "claude auth logout; claude auth login",
+  signOut: "claude auth logout",
+  signIn: "claude auth login",
+} as const;
+export type AuthAction = keyof typeof AUTH_COMMANDS;
+/** How long a new shell gets to show its prompt before a command is typed into it. */
+export const SHELL_READY_MS = 600;
 /** How many sessions the "heaviest" list under the limits shows. */
 export const HEAVY_MAX = 3;

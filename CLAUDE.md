@@ -87,6 +87,8 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
   `--settings` that runs `ow statusline`, which saves `rate_limits` to `~/.outerwordy/usage.json`
   (`usage.rs`); the account is `claude auth status --json`. Claude Code reports no per-model
   (Fable) limit, so the rail says so instead of guessing. The user's own settings stay untouched.
+  Switch account / Sign out / Sign in type `claude auth …` into a shell on screen; limits saved
+  under a previous account are dropped (`usage-account.json`).
 - **The Coach makes no model call.** `coach.rs` counts phrases in `~/.claude/history.jsonl` and
   looks for `CLAUDE.md` files. An accepted habit leaves `<!-- outerwordy:<id> -->` in the global
   rules, which is how the Coach knows not to offer it again. The text a suggestion sends to

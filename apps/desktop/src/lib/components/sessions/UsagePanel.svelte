@@ -4,7 +4,7 @@
   import { field } from "$lib/stores/field.svelte";
   import { terms } from "$lib/stores/terms.svelte";
   import { usage } from "$lib/stores/usage.svelte";
-  import { CONTEXT_FULL, HEAVY_MAX } from "$lib/terminal/constants";
+  import { CONTEXT_FULL, HEAVY_MAX, type AuthAction } from "$lib/terminal/constants";
   import type { UsageWindow } from "$lib/terminal/types";
 
   const account = $derived(usage.view.account);
@@ -15,6 +15,9 @@
     { label: "usage.session", window: limits?.fiveHour ?? null },
     { label: "usage.week", window: limits?.sevenDay ?? null },
   ]);
+
+  // Signed in: switch to someone else, or just sign out. Signed out: sign in.
+  const actions = $derived<AuthAction[]>(account ? ["switch", "signOut"] : ["signIn"]);
 
   /** Green with room to spare, amber when it runs low, coral near the end. */
   function color(left: number): string {
@@ -37,6 +40,15 @@
       >{account?.email ? t("usage.signedIn", { email: account.email }) : t("usage.signedOut")}</span
     >
     {#if plan}<span class="pill plan">{plan}</span>{/if}
+  </div>
+  <div class="auth">
+    {#each actions as action (action)}
+      <button
+        class="btn quiet sm"
+        title={t(`usage.auth.${action}.title`)}
+        onclick={() => usage.auth(action)}>{t(`usage.auth.${action}`)}</button
+      >
+    {/each}
   </div>
   {#each meters as meter (meter.label)}
     {@const left = meter.window ? Math.max(0, 100 - meter.window.usedPercentage) : null}
@@ -111,6 +123,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-weight: 600;
+  }
+  .auth {
+    display: flex;
+    gap: 4px;
+    margin-block-start: -4px;
+    margin-inline-start: 9px;
   }
   .plan {
     flex: none;

@@ -4,6 +4,7 @@ import { shownAgent } from "$lib/terminal/agentScreen";
 import { activityOf, needLine } from "$lib/terminal/describe";
 import { t } from "$lib/i18n/index.svelte";
 import { field } from "$lib/stores/field.svelte";
+import { notToday } from "$lib/stores/notToday.svelte";
 import type { Activity, Agent, StartOptions, Term, TermKind } from "$lib/terminal/types";
 import type { Move } from "$lib/types";
 
@@ -146,15 +147,17 @@ class TermStore {
     return switched ? switched.title : (term.goal ?? null);
   }
 
-  /** Claude sessions stopped on something only the person can give. */
+  /** Claude sessions stopped on something only the person can give, minus those put aside today. */
   get needing(): Term[] {
-    return this.list.filter((t) => t.state?.activity === "needs");
+    return this.list.filter((t) => t.state?.activity === "needs" && !notToday.has(t.id));
   }
 
   /** Remembers a turn that ended while this window watched: working or waiting, then idle. */
   private noteTurn(before: Term | null, after: Term): void {
     const now = activityOf(after);
     if (now === "running") {
+      // Working again means the person picked it back up, so it no longer waits for tomorrow.
+      notToday.back(after.id);
       this.turnEnded[after.id] = false;
       this.unseen[after.id] = false;
     } else if (now === "idle" && before && activityOf(before) !== "idle") {

@@ -20,8 +20,10 @@
     chosen: boolean;
     /** Opens it, or while choosing, toggles it. */
     onpick: () => void;
+    /** Moves it to another rail section, such as "Not today" and back. */
+    move?: { label: Key; run: () => void };
   }
-  let { term, view, mood, on, choosing, chosen, onpick }: Props = $props();
+  let { term, view, mood, on, choosing, chosen, onpick, move }: Props = $props();
 
   const MOOD_LINE: Record<Mood, Key> = {
     needs: "term.state.needs",
@@ -57,6 +59,9 @@
   {#if choosing}
     <ChooseMark {chosen} />
   {:else}
+    {#if move}
+      <button class="move" onclick={move.run}>{t(move.label)}</button>
+    {/if}
     <DeleteSession ondelete={() => terms.remove(term.id, term.kind === "agent" ? term.id : null)} />
   {/if}
 </div>
@@ -103,6 +108,26 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
+  }
+  /* Quiet until the row is hovered, like the ×, so the rail stays calm. */
+  .move {
+    position: absolute;
+    inset-block-end: 6px;
+    inset-inline-end: 6px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--fg3);
+    background: var(--surface);
+    opacity: 0;
+  }
+  .srow:hover .move,
+  .move:focus-visible {
+    opacity: 1;
+  }
+  .move:hover {
+    color: var(--fg);
+    background: var(--line2);
   }
   .line {
     font-size: 12px;

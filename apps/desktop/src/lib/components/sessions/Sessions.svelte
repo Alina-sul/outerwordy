@@ -3,6 +3,7 @@
   import { bulk } from "$lib/stores/bulk.svelte";
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
+  import { notToday } from "$lib/stores/notToday.svelte";
   import { matchesQuery } from "$lib/search";
   import { terms } from "$lib/stores/terms.svelte";
   import { advice, lastActive } from "$lib/terminal/describe";
@@ -35,6 +36,24 @@
     return matchesQuery(query, [app, field.find(app)?.project.title, terms.shownGoal(term)]);
   }
 
+  /** The rows of one rail section, newest activity first; a section holds none put aside today. */
+  function rowsOf(mood: Mood): Term[] {
+    return terms.list
+      .filter((term) => moodOf(term) === mood && !aside(term) && found(term))
+      .sort((a, b) => lastActive(b) - lastActive(a));
+  }
+
+  /** A session moved out of "Needs you" for today, while it still waits. */
+  function aside(term: Term): boolean {
+    return moodOf(term) === "needs" && notToday.has(term.id);
+  }
+
+  const asideRows = $derived(
+    terms.list
+      .filter((term) => aside(term) && found(term))
+      .sort((a, b) => lastActive(b) - lastActive(a)),
+  );
+
   function moodOf(term: Term): Mood {
     const activity = terms.activity(term);
     if (activity === "needs" || activity === "running") return activity;
@@ -53,7 +72,7 @@
     return () => (terms.onScreen = null);
   });
 
-  function pick(group: Mood, id: string) {
+  function pick(group: string, id: string) {
     if (bulk.choosing(group)) return bulk.toggle(id);
     terms.focus(id);
     tab = "claude";
@@ -91,9 +110,7 @@
         onkeydown={(e) => e.key === "Escape" && (query = "")}
       />
       {#each groups as group (group.mood)}
-        {@const list = terms.list
-          .filter((term) => moodOf(term) === group.mood && found(term))
-          .sort((a, b) => lastActive(b) - lastActive(a))}
+        {@const list = rowsOf(group.mood)}
         {#if list.length}
           <div class="grp tint" style="--c:var(--{group.color})">
             <GroupHead
@@ -111,9 +128,31 @@
                 choosing={bulk.choosing(group.mood)}
                 chosen={bulk.has(term.id)}
                 onpick={() => pick(group.mood, term.id)}
+                move={group.mood === "needs"
+                  ? { label: "sessions.notToday.put", run: () => notToday.put(term.id) }
+                  : undefined}
               />
             {/each}
           </div>
+        {/if}
+        {#if group.mood === "needs" && asideRows.length}
+          <details class="grp tint aside" style="--c:var(--fg3)">
+            <summary class="pixel"
+              ><span class="grow">{t("sessions.notToday")}</span>{asideRows.length}</summary
+            >
+            {#each asideRows as term (term.id)}
+              <SessionRow
+                {term}
+                view={field.find(terms.shownApp(term))}
+                mood="needs"
+                on={term.id === shown.id}
+                choosing={false}
+                chosen={false}
+                onpick={() => pick("aside", term.id)}
+                move={{ label: "sessions.notToday.back", run: () => notToday.back(term.id) }}
+              />
+            {/each}
+          </details>
         {/if}
       {/each}
       <OutsideSessions {query} />
@@ -230,6 +269,15 @@
     display: flex;
     flex-direction: column;
     gap: 7px;
+  }
+  .aside summary {
+    display: flex;
+    margin: 0;
+    color: var(--c);
+    cursor: pointer;
+  }
+  .aside[open] summary {
+    margin-block-end: 2px;
   }
   .new {
     justify-content: center;

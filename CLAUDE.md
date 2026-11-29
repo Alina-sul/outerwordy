@@ -44,7 +44,9 @@ docs/            PLAN.md (next version), DECISIONS.md, CONTRACT.md, FIRST-RUN.md
 
 Sessions is home: a rail of sessions grouped by what each needs (creature = the app, its mood =
 the session's state), the real Claude terminal, a Notes tab, Compact and Fresh start beside the
-memory meter, and three reading buttons under the terminal. The top bar holds Sessions, Daily
+memory meter, and three reading buttons under the terminal. The rail opens with the signed-in
+account, the plan's 5-hour and weekly limits and "what uses the most" (open sessions by memory);
+each rail section has Select for deleting several sessions at once. The top bar holds Sessions, Daily
 moves (Today: pick projects, Claude drafts their moves), Apps (with Analyze apps and Ideas from
 ChatGPT), Optimize Claude (the Coach) and Hatchery, the bell and New session; Review, Discover,
 List and Settings are behind ≡. × on a session deletes it (stops a background agent too); "no
@@ -81,6 +83,10 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
 - **Only reading buttons under the terminal.** The terminal is the real Claude Code; anything the
   person can type there does not get a button. Compact and Fresh start are the exception because
   the app knows when they are due (`advice` in `lib/terminal/describe.ts`).
+- **Usage comes from the status line.** Sessions started here carry a `statusLine` in their
+  `--settings` that runs `ow statusline`, which saves `rate_limits` to `~/.outerwordy/usage.json`
+  (`usage.rs`); the account is `claude auth status --json`. Claude Code reports no per-model
+  (Fable) limit, so the rail says so instead of guessing. The user's own settings stay untouched.
 - **The Coach makes no model call.** `coach.rs` counts phrases in `~/.claude/history.jsonl` and
   looks for `CLAUDE.md` files. An accepted habit leaves `<!-- outerwordy:<id> -->` in the global
   rules, which is how the Coach knows not to offer it again. The text a suggestion sends to

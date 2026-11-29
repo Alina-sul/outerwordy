@@ -1,13 +1,16 @@
 <script lang="ts">
   import { ago } from "$lib/format";
   import { t, type Key } from "$lib/i18n/index.svelte";
+  import { bulk } from "$lib/stores/bulk.svelte";
   import { field } from "$lib/stores/field.svelte";
   import { terms } from "$lib/stores/terms.svelte";
   import { OUTSIDE_MAX, OUTSIDE_WINDOW_MS } from "$lib/terminal/constants";
   import type { Agent, Mood } from "$lib/terminal/types";
   import type { ProjectView, Session } from "$lib/types";
   import Monster from "../shared/Monster.svelte";
+  import ChooseMark from "./ChooseMark.svelte";
   import DeleteSession from "./DeleteSession.svelte";
+  import GroupHead from "./GroupHead.svelte";
 
   /** One row: an agent Claude is running now, or a recent conversation that has ended. */
   interface Row {
@@ -91,6 +94,11 @@
       )
       .sort((a, b) => b.session.lastAt.localeCompare(a.session.lastAt)),
   );
+  /** Deletes the chosen rows one by one: each delete rewrites the same config. */
+  async function removeAll(keys: string[]) {
+    for (const row of rows.filter((r) => keys.includes(r.key))) await row.remove();
+  }
+
   const rows = $derived<Row[]>(
     [...live.map(agentRow), ...past.map(({ app, session }) => pastRow(app, session))].slice(
       0,
@@ -98,8 +106,11 @@
     ),
   );
   let opening = $state<string | null>(null);
+  const GROUP = "outside";
+  const choosing = $derived(bulk.choosing(GROUP));
 
   async function open(row: Row) {
+    if (choosing) return bulk.toggle(row.key);
     opening = row.key;
     await row.open();
     opening = null;
@@ -108,13 +119,19 @@
 
 {#if rows.length}
   <div class="out tint" style="--c:var(--green)">
-    <div class="pixel lab"><span class="grow">{t("sessions.outside")}</span>{rows.length}</div>
+    <GroupHead
+      group={GROUP}
+      label={t("sessions.outside")}
+      keys={rows.map((row) => row.key)}
+      ondelete={removeAll}
+    />
     {#each rows as row (row.key)}
       <div class="rel">
         <button
           class="orow"
           class:needs={row.mood === "needs"}
-          disabled={row.locked || opening === row.key}
+          class:chosen={choosing && bulk.has(row.key)}
+          disabled={!choosing && (row.locked || opening === row.key)}
           onclick={() => open(row)}
         >
           <Monster view={row.app} mood={row.mood} px={3} />
@@ -124,7 +141,11 @@
             <span class="line">{row.line}</span>
           </span>
         </button>
-        <DeleteSession ondelete={row.remove} />
+        {#if choosing}
+          <ChooseMark chosen={bulk.has(row.key)} />
+        {:else}
+          <DeleteSession ondelete={row.remove} />
+        {/if}
       </div>
     {/each}
   </div>
@@ -138,10 +159,6 @@
     flex-direction: column;
     gap: 7px;
     text-align: start;
-  }
-  .out .lab {
-    margin: 0;
-    color: var(--c);
   }
   .rel {
     position: relative;
@@ -163,6 +180,9 @@
   }
   .orow.needs .line {
     color: var(--amber);
+  }
+  .orow.chosen {
+    box-shadow: 0 0 0 1.5px var(--pink);
   }
   .orow:disabled {
     opacity: 0.6;

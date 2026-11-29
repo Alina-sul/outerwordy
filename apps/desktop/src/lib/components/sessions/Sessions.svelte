@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, type Key } from "$lib/i18n/index.svelte";
+  import { bulk } from "$lib/stores/bulk.svelte";
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
   import { terms } from "$lib/stores/terms.svelte";
@@ -9,9 +10,11 @@
   import MemoryMeter from "../terminal/MemoryMeter.svelte";
   import StatePill from "../terminal/StatePill.svelte";
   import TermPane from "../terminal/TermPane.svelte";
+  import GroupHead from "./GroupHead.svelte";
   import NotesPane from "./NotesPane.svelte";
   import OutsideSessions from "./OutsideSessions.svelte";
   import SessionRow from "./SessionRow.svelte";
+  import UsagePanel from "./UsagePanel.svelte";
 
   // Grouped by what each session needs from the person, most urgent first.
   const groups: { mood: Mood; label: Key; color: string }[] = [
@@ -41,9 +44,18 @@
     return () => (terms.onScreen = null);
   });
 
-  function pick(id: string) {
+  function pick(group: Mood, id: string) {
+    if (bulk.choosing(group)) return bulk.toggle(id);
     terms.focus(id);
     tab = "claude";
+  }
+
+  /** Deletes the chosen sessions one by one: each delete rewrites the same config. */
+  async function removeAll(ids: string[]) {
+    for (const id of ids) {
+      const term = terms.byId(id);
+      if (term) await terms.remove(id, term.kind === "agent" ? id : null);
+    }
   }
 </script>
 
@@ -59,18 +71,26 @@
 {:else}
   <div class="sx">
     <aside class="rail">
+      <UsagePanel />
       {#each groups as group (group.mood)}
         {@const list = terms.list.filter((term) => moodOf(term) === group.mood)}
         {#if list.length}
           <div class="grp tint" style="--c:var(--{group.color})">
-            <div class="pixel lab"><span class="grow">{t(group.label)}</span>{list.length}</div>
+            <GroupHead
+              group={group.mood}
+              label={t(group.label)}
+              keys={list.map((term) => term.id)}
+              ondelete={removeAll}
+            />
             {#each list as term (term.id)}
               <SessionRow
                 {term}
                 view={field.find(term.project)}
                 mood={group.mood}
                 on={term.id === shown.id}
-                onpick={() => pick(term.id)}
+                choosing={bulk.choosing(group.mood)}
+                chosen={bulk.has(term.id)}
+                onpick={() => pick(group.mood, term.id)}
               />
             {/each}
           </div>
@@ -162,9 +182,6 @@
     display: flex;
     flex-direction: column;
     gap: 7px;
-  }
-  .grp .lab {
-    margin: 0;
   }
   .new {
     justify-content: center;

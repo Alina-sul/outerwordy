@@ -97,3 +97,28 @@ export type SoundName = "permission" | "question" | "hands" | "ready" | "stuck" 
 export type Mood = "needs" | "running" | "ready" | "resting";
 /** What the memory buttons recommend for a session, if anything. */
 export type Advice = "compact" | "fresh";
+
+/** One plan limit window as Claude Code reports it (`usage.rs`). */
+export interface UsageWindow {
+  /** 0 to 100. */
+  usedPercentage: number;
+  /** Unix seconds. */
+  resetsAt: number;
+}
+
+export interface Limits {
+  fiveHour: UsageWindow | null;
+  sevenDay: UsageWindow | null;
+  at: string | null;
+}
+
+export interface Account {
+  email: string | null;
+  plan: string | null;
+}
+
+/** Who is signed in to Claude Code and the last limits a session reported. */
+export interface UsageView {
+  account: Account | null;
+  limits: Limits | null;
+}

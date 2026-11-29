@@ -9,7 +9,7 @@ use ow_core::{derive_stage, sigil, Config, Envelope, Project, SessionScanner, St
 use ow_core::ask::{self, AskMode};
 use ow_core::digest::{self, DigestKind};
 use ow_core::patch::split_envelopes;
-use ow_core::{discover, github, repo, session_state, update, write};
+use ow_core::{discover, github, repo, session_state, update, usage, write};
 
 const HELP: &str = "ow — outerwordy from the terminal
 
@@ -97,12 +97,27 @@ fn hook(raw: &[String]) {
     let _ = session_state::record(&session_state::dir(), term, event, &payload);
 }
 
+/// `ow statusline`: Claude Code's status line in a session the app started, with the session's
+/// JSON on stdin. Saves the plan's limits for the window and prints them under the prompt.
+fn statusline() {
+    let mut text = String::new();
+    let _ = std::io::stdin().read_to_string(&mut text);
+    let payload = serde_json::from_str(&text).unwrap_or(serde_json::Value::Null);
+    if let Ok(line) = usage::record(&usage::file(), &payload) {
+        println!("{line}");
+    }
+}
+
 fn run() -> Result<()> {
     let raw: Vec<String> = std::env::args().skip(1).collect();
     match raw.first().map(String::as_str) {
         Some("pty-host") => return pty_host(&raw[1..]),
         Some("hook") => {
             hook(&raw[1..]);
+            return Ok(());
+        }
+        Some("statusline") => {
+            statusline();
             return Ok(());
         }
         _ => {}

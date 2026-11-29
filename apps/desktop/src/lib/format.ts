@@ -65,3 +65,14 @@ export function weekEnding(today: string): string[] {
 
 /** Wraps a name or an id in bidi isolates so it sits correctly inside a Hebrew sentence. */
 export const isolate = (text: string): string => `⁨${text}⁩`;
+
+/** When a limit resets: the time today, or the weekday and time when it is further off. */
+export function resetLabel(unixSeconds: number, now = Date.now()): string {
+  const when = new Date(unixSeconds * 1000);
+  const soon = when.getTime() - now < 20 * 3600 * 1000;
+  return when.toLocaleString("en", {
+    weekday: soon ? undefined : "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}

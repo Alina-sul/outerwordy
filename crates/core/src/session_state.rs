@@ -212,12 +212,14 @@ fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
-/// The `--settings` value that makes one Claude session report to `ow hook`.
+/// The `--settings` value that makes one Claude session report to `ow hook`, and its status line
+/// to `ow statusline` (the only place Claude Code reports the plan's limits, see `usage`).
 pub fn hook_settings(ow: &Path, term: &str) -> String {
+    let ow_quoted = shell_quote(&ow.to_string_lossy());
     let hooks: serde_json::Map<String, Value> = EVENTS
         .iter()
         .map(|event| {
-            let command = format!("{} hook {event} --term {}", shell_quote(&ow.to_string_lossy()), shell_quote(term));
+            let command = format!("{ow_quoted} hook {event} --term {}", shell_quote(term));
             let mut entry = json!({ "hooks": [{ "type": "command", "command": command }] });
             if TOOL_EVENTS.contains(event) {
                 entry["matcher"] = json!("*");
@@ -225,7 +227,8 @@ pub fn hook_settings(ow: &Path, term: &str) -> String {
             ((*event).to_owned(), json!([entry]))
         })
         .collect();
-    json!({ "hooks": hooks }).to_string()
+    let status_line = json!({ "type": "command", "command": format!("{ow_quoted} statusline") });
+    json!({ "hooks": hooks, "statusLine": status_line }).to_string()
 }
 
 #[cfg(test)]
@@ -307,5 +310,6 @@ mod tests {
         assert_eq!(v["hooks"]["Stop"][0]["hooks"][0]["command"], "'/Applications/Outer wordy.app/ow' hook Stop --term 'abc'");
         assert_eq!(v["hooks"]["PreToolUse"][0]["matcher"], "*");
         assert!(v["hooks"]["Stop"][0].get("matcher").is_none());
+        assert_eq!(v["statusLine"]["command"], "'/Applications/Outer wordy.app/ow' statusline");
     }
 }

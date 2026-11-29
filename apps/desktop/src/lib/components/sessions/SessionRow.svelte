@@ -5,6 +5,7 @@
   import { advice, needLine } from "$lib/terminal/describe";
   import type { Mood, Term } from "$lib/terminal/types";
   import Monster from "../shared/Monster.svelte";
+  import ChooseMark from "./ChooseMark.svelte";
   import DeleteSession from "./DeleteSession.svelte";
 
   interface Props {
@@ -14,9 +15,13 @@
     mood: Mood;
     /** Whether this row's terminal is the one on screen. */
     on: boolean;
+    /** Whether its section is choosing rows to delete, and whether this one is chosen. */
+    choosing: boolean;
+    chosen: boolean;
+    /** Opens it, or while choosing, toggles it. */
     onpick: () => void;
   }
-  let { term, view, mood, on, onpick }: Props = $props();
+  let { term, view, mood, on, choosing, chosen, onpick }: Props = $props();
 
   const MOOD_LINE: Record<Mood, Key> = {
     needs: "term.state.needs",
@@ -33,8 +38,8 @@
   const tokens = $derived(term.state?.contextTokens ?? 0);
 </script>
 
-<div class="srow" class:on>
-  <button class="pick" aria-pressed={on} onclick={onpick}>
+<div class="srow" class:on class:chosen>
+  <button class="pick" aria-pressed={choosing ? chosen : on} onclick={onpick}>
     <Monster {view} {mood} px={4} />
     <span class="tx">
       <span class="mono app"
@@ -49,7 +54,11 @@
       >
     {/if}
   </button>
-  <DeleteSession ondelete={() => terms.remove(term.id, term.kind === "agent" ? term.id : null)} />
+  {#if choosing}
+    <ChooseMark {chosen} />
+  {:else}
+    <DeleteSession ondelete={() => terms.remove(term.id, term.kind === "agent" ? term.id : null)} />
+  {/if}
 </div>
 
 <style>
@@ -62,6 +71,9 @@
   .srow.on {
     background: var(--panel2);
     box-shadow: 0 0 0 1.5px var(--fg);
+  }
+  .srow.chosen {
+    box-shadow: 0 0 0 1.5px var(--pink);
   }
   .pick {
     display: flex;

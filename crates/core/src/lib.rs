@@ -31,6 +31,7 @@ pub mod suggest;
 pub mod terminal;
 pub mod terms;
 pub mod update;
+pub mod usage;
 pub mod write;
 
 pub use config::Config;

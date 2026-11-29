@@ -10,6 +10,7 @@ import type {
   StartOptions,
   Term,
   TermKind,
+  UsageView,
 } from "./types";
 
 /** Outside the Tauri shell the terminal layer serves a small imitation, so the UI stays clickable. */
@@ -108,6 +109,12 @@ export const imageSave = (bytes: Uint8Array, ext: string) =>
     : Promise.resolve(`/tmp/pasted.${ext}`);
 
 /** Stops a background agent and takes it off Claude's list. A plain browser has none. */
+/** The signed-in account and plan limits. A plain browser has neither. */
+export const usageRead = () =>
+  native
+    ? invoke<UsageView>("usage_read")
+    : Promise.resolve<UsageView>({ account: null, limits: null });
+
 export const agentRemove = (id: string) =>
   native ? invoke<void>("agent_remove", { id }) : Promise.resolve();
 

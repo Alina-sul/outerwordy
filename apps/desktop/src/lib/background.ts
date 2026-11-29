@@ -11,7 +11,8 @@ import { alerts } from "$lib/stores/alerts.svelte";
 import { coach } from "$lib/stores/coach.svelte";
 import { field } from "$lib/stores/field.svelte";
 import { terms } from "$lib/stores/terms.svelte";
-import { AGENTS_REFRESH_MS } from "$lib/terminal/constants";
+import { usage } from "$lib/stores/usage.svelte";
+import { AGENTS_REFRESH_MS, USAGE_REFRESH_MS } from "$lib/terminal/constants";
 import { selfTest } from "$lib/terminal/selftest";
 
 /**
@@ -36,6 +37,7 @@ export function startBackground(): () => void {
   alerts.start();
   void terms.watch();
   void terms.loadAgents();
+  void usage.load();
   void coach.load();
 
   const timers = [
@@ -44,6 +46,7 @@ export function startBackground(): () => void {
     setInterval(() => checkUpdate(0), UPDATE_CHECK_MS),
     setInterval(() => coach.load(), COACH_REFRESH_MS),
     setInterval(() => terms.loadAgents(), AGENTS_REFRESH_MS),
+    setInterval(() => usage.load(), USAGE_REFRESH_MS),
   ];
   const onFocus = () => {
     void field.load();

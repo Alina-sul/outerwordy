@@ -18,7 +18,7 @@ export const KEY_ESCAPE = "\x1b";
  * The pause between typing text and pressing Enter. Claude Code reads text and Enter that arrive
  * in one write as a paste, so the Enter lands in the prompt instead of sending it.
  */
-export const ENTER_AFTER_MS = 150;
+export const ENTER_AFTER_MS = 300;
 
 /** What the Compact button types. The notes file is what must survive it. */
 export const COMPACT_COMMAND = `/compact Keep everything that is in the session notes file: the goal, the plan, the decisions and what is still open.`;
@@ -46,3 +46,7 @@ export const OUTSIDE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 export const OUTSIDE_MAX = 8;
 /** How often Claude's agents list is read again. */
 export const AGENTS_REFRESH_MS = 5000;
+/** How often the account and plan limits are read again; sessions save new limits each reply. */
+export const USAGE_REFRESH_MS = 30_000;
+/** How many sessions the "heaviest" list under the limits shows. */
+export const HEAVY_MAX = 3;

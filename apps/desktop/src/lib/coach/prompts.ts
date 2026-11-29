@@ -74,11 +74,32 @@ ${extras}
 Use one branch and one pull request for all of it. Finish with two short plain sentences: what you added and the pull request link.`;
 }
 
+/** How one CLAUDE.md is written, whoever writes it. */
+const CLAUDE_MD_TASK = `Read the code, the README and any docs first. Then write a CLAUDE.md of at most 60 lines: what the project is in two sentences; a commands table (build, run, test, install) with only commands you checked exist; the structure; and the conventions you can see in the code. Leave out anything you cannot verify, and do not invent commands.
+
+Work on a new branch, commit it, and push the branch if the repo has a remote. Do not merge.`;
+
 const CLAUDE_MD_PROMPT = `This project has no CLAUDE.md, so every Claude session starts cold here. Write one.
 
-Read the code, the README and any docs first. Then write a CLAUDE.md of at most 60 lines: what the project is in two sentences; a commands table (build, run, test, install) with only commands you checked exist; the structure; and the conventions you can see in the code. Leave out anything you cannot verify, and do not invent commands.
+${CLAUDE_MD_TASK} Finish with two short plain sentences: what you wrote and where it is.`;
 
-Work on a new branch, commit it, and push the branch if the repo has a remote. Do not merge. Finish with two short plain sentences: what you wrote and where it is.`;
+/** How many CLAUDE.md writers run at once, so a long list does not swamp the plan's limits. */
+const CLAUDE_MD_AT_ONCE = 4;
+
+/**
+ * One supervising session for many apps without a CLAUDE.md: it hands each app to a subagent,
+ * so the owner watches one session instead of answering one per app. `folders` are the apps'
+ * local folders, which the session was given access to when it started.
+ */
+export const claudeMdAllPrompt = (folders: string[]): string =>
+  `These ${folders.length} projects have no CLAUDE.md, so every Claude session starts cold in them:
+${folders.map((folder) => `- ${folder}`).join("\n")}
+
+You supervise the work and do not write the files yourself. Give each project to its own subagent, at most ${CLAUDE_MD_AT_ONCE} at a time, and start the next one as soon as one finishes. Tell each subagent its folder and this task:
+
+${CLAUDE_MD_TASK}
+
+Do not stop to ask me about each project; decide routine questions yourself. When a project cannot be done (no code, a broken repo), note why and go on. Finish with one short line per project: done or not, and the branch.`;
 
 /** What a habit asks for beyond its rule line. */
 function extraTask(id: HabitId, examples: string[]): string {

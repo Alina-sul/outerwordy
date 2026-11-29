@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { habitsPrompt, promptFor } from "$lib/coach/prompts";
+import { claudeMdAllPrompt, habitsPrompt, promptFor } from "$lib/coach/prompts";
 import type { Finding } from "$lib/coach/types";
 import { field } from "./field.svelte";
 import { nav } from "./nav.svelte";
@@ -43,6 +43,14 @@ function loadSnoozed(): Record<string, number> {
   } catch {
     return {};
   }
+}
+
+/** The sessions "Optimize all" starts: which findings each carries out, and with what text. */
+interface Job {
+  findings: Finding[];
+  prompt: string;
+  /** Other apps the session may write in. */
+  also?: string[];
 }
 
 /** The Coach: what on this Mac is worth setting up in Claude, and the button that does it. */
@@ -103,19 +111,22 @@ class CoachStore {
 
   /**
    * "Optimize all": every open suggestion at once. The habits share one session and one
-   * shared-config pull request; each per-app suggestion gets a session in its own app.
+   * shared-config pull request; the missing CLAUDE.md files share one supervising session that
+   * hands each app to a subagent; a supervisor suggestion gets a session in its own app.
    * Returns how many sessions could not start.
    */
   async createAll(): Promise<number> {
     const open = this.open;
     const habits = open.filter((f) => !f.project);
-    const jobs = open
-      .filter((f) => f.project)
+    const docs = open.filter((f) => f.kind === "claudeMd" && f.project);
+    const jobs: Job[] = open
+      .filter((f) => f.project && f.kind !== "claudeMd")
       .map((f) => ({ findings: [f], prompt: promptFor(f, terms.list) }));
+    if (docs.length) jobs.unshift(this.claudeMdJob(docs));
     if (habits.length) jobs.unshift({ findings: habits, prompt: habitsPrompt(habits) });
     const started: string[] = [];
     for (const job of jobs) {
-      const termId = await this.start(job.findings, job.prompt);
+      const termId = await this.start(job.findings, job.prompt, job.also);
       if (termId) started.push(termId);
     }
     const [first] = started;
@@ -123,12 +134,28 @@ class CoachStore {
     return jobs.length - started.length;
   }
 
+  /**
+   * One session for every missing CLAUDE.md: it runs in the first app and may write in the
+   * others, so no app folder asks for permission. A single app keeps its own plain session.
+   */
+  private claudeMdJob(docs: Finding[]): Job {
+    const [lead] = docs;
+    if (docs.length === 1 && lead) return { findings: docs, prompt: promptFor(lead, terms.list) };
+    const ids = docs.map((f) => f.project ?? "");
+    const folders = ids.map((id) => field.find(id)?.project.localPath ?? id);
+    return { findings: docs, prompt: claudeMdAllPrompt(folders), also: ids.slice(1) };
+  }
+
   /** Starts one session for findings that share a host, and hides them while it works. */
-  private async start(findings: Finding[], prompt: string): Promise<string | null> {
+  private async start(
+    findings: Finding[],
+    prompt: string,
+    also?: string[],
+  ): Promise<string | null> {
     const [lead] = findings;
     const host = lead && this.hostOf(lead);
     if (!host) return null;
-    const term = await terms.start(host, "claude", { prompt });
+    const term = await terms.start(host, "claude", { prompt, also });
     if (!term) return null;
     for (const f of findings) this.snooze(f.id);
     return term.id;

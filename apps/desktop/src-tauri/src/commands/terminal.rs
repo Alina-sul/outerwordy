@@ -64,9 +64,9 @@ fn find(id: &str) -> CmdResult<Term> {
     terms::load(&terms::registry_path()).into_iter().find(|t| t.id == id).ok_or_else(|| format!("no terminal {id}"))
 }
 
-fn start_host(term: &Term, resume: bool, prompt: Option<&str>) -> CmdResult<()> {
+fn start_host(term: &Term, resume: bool, prompt: Option<&str>, dirs: &[PathBuf]) -> CmdResult<()> {
     let ow = ow_path()?;
-    let spec = Spec { sock: terms::sock_path(&term.id), cwd: PathBuf::from(&term.cwd), cols: START_COLS, rows: START_ROWS, argv: terms::argv(term, &ow, &shell(), resume, prompt) };
+    let spec = Spec { sock: terms::sock_path(&term.id), cwd: PathBuf::from(&term.cwd), cols: START_COLS, rows: START_ROWS, argv: terms::argv(term, &ow, &shell(), resume, prompt, dirs) };
     ow_pty::spawn_host(&ow, &spec).map_err(err)
 }
 
@@ -79,10 +79,14 @@ pub fn term_list() -> Vec<TermView> {
 /// Starts a new session in a project's folder. For a Claude session `prompt` becomes its first
 /// message and `move_id` records which move it was started for. `resume` opens an existing
 /// Claude conversation instead (one from Tell Claude, or from the project's session list).
-/// `notes_from` names a session whose notes the new one inherits: a fresh start.
+/// `notes_from` names a session whose notes the new one inherits: a fresh start. `also` names
+/// other apps whose folders the session may work in without asking; ids, not paths, so the
+/// window can only hand it folders the data repo already knows.
 #[tauri::command(async)]
-pub fn term_start(state: State<AppState>, project: String, kind: TermKind, prompt: Option<String>, move_id: Option<String>, resume: Option<String>, notes_from: Option<String>) -> CmdResult<TermView> {
+#[allow(clippy::too_many_arguments)]
+pub fn term_start(state: State<AppState>, project: String, kind: TermKind, prompt: Option<String>, move_id: Option<String>, resume: Option<String>, notes_from: Option<String>, also: Option<Vec<String>>) -> CmdResult<TermView> {
     let cwd = session_folder(&state, &project)?;
+    let dirs = also.unwrap_or_default().iter().map(|app| session_folder(&state, app)).collect::<CmdResult<Vec<_>>>()?;
     let resuming = resume.is_some() && kind == TermKind::Claude;
     let id = resume.filter(|_| resuming).unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     let inherited = notes_from.as_deref().and_then(|from| notes::goal_of(&notes::read(&notes::root(), from)));
@@ -93,7 +97,7 @@ pub fn term_start(state: State<AppState>, project: String, kind: TermKind, promp
     let term = Term { id, project, kind, cwd: cwd.to_string_lossy().into_owned(), created_at: Utc::now(), move_id, goal };
     // A conversation that is already open in a terminal is shown, not started twice.
     if !ow_pty::alive(&terms::sock_path(&term.id)) {
-        start_host(&term, resuming, prompt.as_deref())?;
+        start_host(&term, resuming, prompt.as_deref(), &dirs)?;
     }
     terms::add(&terms::registry_path(), term.clone()).map_err(err)?;
     Ok(view(term))
@@ -136,7 +140,7 @@ pub fn agent_open(state: State<AppState>, id: String) -> CmdResult<TermView> {
         .ok_or("Claude is no longer running that agent")?;
     let term = Term { id, project: agent.project.unwrap_or_default(), kind: TermKind::Agent, cwd: agent.cwd, created_at: Utc::now(), move_id: None, goal: agent.name };
     if !ow_pty::alive(&terms::sock_path(&term.id)) {
-        start_host(&term, false, None)?;
+        start_host(&term, false, None, &[])?;
     }
     terms::add(&terms::registry_path(), term.clone()).map_err(err)?;
     Ok(view(term))
@@ -165,7 +169,7 @@ pub fn term_attach(state: State<AppState>, id: String, cols: u16, rows: u16, on_
         if term.kind == TermKind::Claude {
             notes::ensure(&notes::root(), &id, term.goal.as_deref(), None).map_err(err)?;
         }
-        start_host(&term, term.kind == TermKind::Claude, None)?;
+        start_host(&term, term.kind == TermKind::Claude, None, &[])?;
     }
     let mut reader = Conn::attach(&sock).map_err(err)?;
     let mut writer = reader.try_clone().map_err(err)?;

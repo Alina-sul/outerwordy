@@ -91,6 +91,8 @@ export interface StartOptions {
   resume?: string;
   /** A session whose notes the new one inherits: a fresh start. */
   notesFrom?: string;
+  /** Other apps whose folders the session may work in without asking. */
+  also?: string[];
 }
 
 /** The alert sounds, by the name the shell plays them with. */

@@ -89,8 +89,9 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
   (Fable) limit, so the rail says so instead of guessing. The user's own settings stay untouched.
   Switch account / Sign out / Sign in type `claude auth …` into a shell on screen; limits saved
   under a previous account are dropped (`usage-account.json`).
-- **The Coach makes no model call.** `coach.rs` counts phrases in `~/.claude/history.jsonl` and
-  looks for `CLAUDE.md` files. An accepted habit leaves `<!-- outerwordy:<id> -->` in the global
+- **The Coach makes no model call.** `coach.rs` counts phrases in `~/.claude/history.jsonl`, looks
+  for `CLAUDE.md` files and offers a supervisor session when an app has 3+ sessions open. A
+  retyped role becomes subagents: general ones go to alina-infra by PR, app ones stay in the app. An accepted habit leaves `<!-- outerwordy:<id> -->` in the global
   rules, which is how the Coach knows not to offer it again. The text a suggestion sends to
   Claude is in `apps/desktop/src/lib/coach/prompts.ts`.
 - **No `any`.** Front-end types in `src/lib/types.ts` mirror the Rust structs by hand.

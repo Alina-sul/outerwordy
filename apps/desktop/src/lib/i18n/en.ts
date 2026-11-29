@@ -460,12 +460,13 @@ export const en = {
   "sessions.delete.keep": "Keep",
   "sessions.delete.ask": "Delete this session?",
   "sessions.delete.title": "Delete this session: Claude stops and it leaves every list",
-  "sessions.bulk.select": "Select",
+  "sessions.bulk.select": "Select…",
   "sessions.bulk.select.title": "Choose sessions in this section and delete them together",
-  "sessions.bulk.all": "All",
+  "sessions.bulk.all": "Select all",
+  "sessions.bulk.none": "Clear",
   "sessions.bulk.delete": "Delete {n}",
   "sessions.bulk.ask": "Delete {n} sessions?",
-  "sessions.bulk.done": "Done",
+  "sessions.bulk.done": "Cancel",
   "usage.signedIn": "Signed in as {email}",
   "usage.signedOut": "Not signed in to Claude Code",
   "usage.auth.switch": "Switch account",
@@ -538,6 +539,12 @@ export const en = {
   "coach.where.rule":
     "~/.claude/CLAUDE.md, through the shared alina-infra config: Claude opens a pull request and nothing changes until it is merged. Every session in every app then follows it.",
   "coach.where.claudeMd": "This app's folder, on a new branch. Claude does not merge it.",
+  "coach.where.skill":
+    "~/.claude/CLAUDE.md and the skills in the shared alina-infra config, as one pull request. Nothing changes until it is merged.",
+  "coach.where.agent":
+    "General agents go to the shared alina-infra config with the rule, as a pull request. An agent for one app goes in that app's .claude/agents on a new branch.",
+  "coach.where.supervisor":
+    "A new Claude session in this app. It only reads and reports; it changes no code and types into no other session.",
   "coach.evidence": "What you typed",
   "coach.evidence.sub": "{n} sessions carried this. The latest:",
   "coach.told": "What Claude will be told",
@@ -545,12 +552,27 @@ export const en = {
   "coach.kind.rule": "Rule",
   "coach.kind.skill": "Skill",
   "coach.kind.claudeMd": "CLAUDE.md",
+  "coach.kind.agent": "Agent",
+  "coach.kind.supervisor": "Supervisor",
   "coach.scope.all": "all apps",
   "coach.makes.rule": "Adds one line to the shared rules, as a pull request for Alina.",
   "coach.makes.skill":
     "Adds a skill and one rule to the shared config, as a pull request for Alina.",
   "coach.makes.claudeMd":
     "Claude reads the app and writes its CLAUDE.md on a new branch: what it is, how to build, test and install it.",
+  "coach.makes.agent":
+    "Adds the subagents your roles call for and one rule: general ones to the shared config as a pull request, app ones to that app.",
+  "coach.makes.supervisor":
+    "Starts one session that reads every open session's notes and tells you who does what, where they clash and what to finish first.",
+  "coach.supervisor.title": "{n} sessions open on {p}",
+  "coach.supervisor.why":
+    "{n} Claude sessions work on this app at once. One supervisor keeps them from clashing.",
+  "coach.supervisor.adds":
+    "A supervisor session that reads each session's notes and the repo, then reports what each is doing, where two touch the same files, and the order to finish them in.",
+  "coach.supervisor.open": "The sessions it would coordinate",
+  "coach.role-agent.title": "Roles as agents",
+  "coach.role-agent.why":
+    "In {n} sessions you described a role (act as a reviewer, as an expert). A subagent keeps that role ready without retyping it.",
   "coach.claudeMd.title": "{p} has no CLAUDE.md",
   "coach.claudeMd.why": "Claude starts cold in this app every time.",
   "coach.keep-what-works.title": "Keep what works",

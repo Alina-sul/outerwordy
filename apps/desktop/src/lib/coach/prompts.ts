@@ -1,6 +1,7 @@
 // What a Claude session is told when the person accepts a Coach suggestion. This is text Claude
 // reads, so it stays as written here and is not translated or shortened in the window.
 
+import type { Term } from "$lib/terminal/types";
 import type { Finding, HabitId } from "./types";
 
 /** How a session finds the shared config repo and what it must not do there. */
@@ -18,24 +19,48 @@ const RULES: Record<HabitId, string> = {
     "Explain results in short plain sentences for a person who is not a developer: what was done, whether it is installed and running, and what to try.",
   "hardware-steps":
     "When work needs a physical step (a card, a cable, a flash, a button on a device), use the hardware-step skill.",
+  "role-agent":
+    "When a task needs a specialist role (a reviewer, a tester, a researcher), hand it to a subagent for that role instead of describing the role in the prompt.",
   "check-before-done":
     'Before saying an app change is done: build it, install it, reopen the app and confirm the running version is the new one. List what you could not test under "Untested".',
 };
 
 const HARDWARE_SKILL = `Also create a skill named "hardware-step" in the shared config's plugin folder, in the same layout as the skills already there. It tells Claude to: give device steps as a short numbered list, one action per line; detect what it can by itself before asking (mounted cards with diskutil, USB and MIDI devices with system_profiler or ioreg) instead of asking whether something is plugged in; accept one-word replies such as "done"; and, when the result is wrong, form a hypothesis from what the person observed before blaming the setup.`;
 
+/** Subagents: general ones go to the shared config, app-specific ones stay in their app. */
+const agentTask = (
+  examples: string[],
+): string => `Also create the subagents these roles call for. The owner typed, for example:
+${examples.map((e) => `- "${e}"`).join("\n")}
+
+Look at the agents that already exist first (the shared config's plugin agents folders and ~/.claude/agents) and extend one rather than add a near copy. A role that fits any project is general: add it to the shared config's plugin agents folder, in the layout the agents already there use, in the same pull request. A role tied to one app belongs in that app's .claude/agents/ on a new branch of that app instead; say which you chose for each and why.`;
+
+/** Where Outerwordy keeps a session's notes; the shape lives in crates/core/src/notes.rs. */
+const notesFile = (id: string) => `~/.outerwordy/notes/${id}/NOTES.md`;
+
+const supervisorPrompt = (open: Term[]): string =>
+  `You supervise ${open.length} Claude sessions that are working on this app at the same time. Each keeps a notes file with its goal, plan and handover:
+${open.map((term) => `- ${notesFile(term.id)}${term.goal ? ` (${term.goal})` : ""}`).join("\n")}
+
+Read every notes file, then git status, the branches and git log --oneline -15. Report in short plain lines:
+1. What each session is doing and how far it is.
+2. Where two sessions touch the same files or contradict each other.
+3. The order they should finish in, and which one should pause or be ended.
+
+Do not change code yourself and do not type into the other sessions. Keep your own notes file as the overview, and update it whenever I ask again.`;
+
 /** The exact line a habit adds to the shared rules, shown before the person accepts it. */
 export const ruleOf = (id: HabitId): string => RULES[id];
 
-const habitPrompt = (id: HabitId, sessions: number): string =>
+const habitPrompt = ({ id, sessions, examples }: Finding): string =>
   `The owner keeps typing the same instruction into their requests (${sessions} sessions so far). Make it a standing rule so they never have to type it again.
 
 ${SHARED_CONFIG}
 
 Add this rule to global/CLAUDE.md, in the section it belongs to and in the file's own style. End the line with the comment <!-- outerwordy:${id} --> so the app knows it exists:
 
-${RULES[id]}
-${id === "hardware-steps" ? `\n${HARDWARE_SKILL}\n` : ""}
+${RULES[id as HabitId]}
+${extraTask(id as HabitId, examples)}
 Finish with two short plain sentences: what you added and the pull request link.`;
 
 const CLAUDE_MD_PROMPT = `This project has no CLAUDE.md, so every Claude session starts cold here. Write one.
@@ -44,9 +69,22 @@ Read the code, the README and any docs first. Then write a CLAUDE.md of at most 
 
 Work on a new branch, commit it, and push the branch if the repo has a remote. Do not merge. Finish with two short plain sentences: what you wrote and where it is.`;
 
-/** The first message of the session that carries out a finding. */
-export function promptFor(finding: Finding): string {
-  return finding.kind === "claudeMd"
-    ? CLAUDE_MD_PROMPT
-    : habitPrompt(finding.id as HabitId, finding.sessions);
+/** What a habit asks for beyond its rule line. */
+function extraTask(id: HabitId, examples: string[]): string {
+  if (id === "hardware-steps") return `\n${HARDWARE_SKILL}\n`;
+  if (id === "role-agent") return `\n${agentTask(examples)}\n`;
+  return "";
+}
+
+/**
+ * The first message of the session that carries out a finding. `open` is the Claude sessions
+ * open in this window, which a supervisor coordinates.
+ */
+export function promptFor(finding: Finding, open: Term[]): string {
+  if (finding.kind === "claudeMd") return CLAUDE_MD_PROMPT;
+  if (finding.kind === "supervisor")
+    return supervisorPrompt(
+      open.filter((term) => term.kind === "claude" && term.project === finding.project),
+    );
+  return habitPrompt(finding);
 }

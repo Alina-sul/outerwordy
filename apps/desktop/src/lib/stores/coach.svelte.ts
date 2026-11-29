@@ -98,7 +98,7 @@ class CoachStore {
   async create(finding: Finding): Promise<boolean> {
     const host = this.hostOf(finding);
     if (!host) return false;
-    const term = await terms.start(host, "claude", { prompt: promptFor(finding) });
+    const term = await terms.start(host, "claude", { prompt: promptFor(finding, terms.list) });
     if (!term) return false;
     this.snooze(finding.id);
     terms.focus(term.id);

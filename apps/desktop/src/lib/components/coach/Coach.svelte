@@ -8,7 +8,15 @@
   import { terms } from "$lib/stores/terms.svelte";
 
   // One colour per kind of thing a suggestion creates.
-  const COLOR: Record<FindingKind, string> = { rule: "cyan", skill: "violet", claudeMd: "amber" };
+  const COLOR: Record<FindingKind, string> = {
+    rule: "cyan",
+    skill: "violet",
+    agent: "pink",
+    claudeMd: "amber",
+    supervisor: "green",
+  };
+  /** Kinds about one app, whose title and reason name the app rather than a habit. */
+  const perApp = (f: Finding) => f.kind === "claudeMd" || f.kind === "supervisor";
   /** The finding being turned into a session, so its button cannot be pressed twice. */
   let starting = $state<string | null>(null);
   /** The finding whose details are open; one at a time keeps the grid readable. */
@@ -18,12 +26,12 @@
   const appTitle = (f: Finding) =>
     (f.project && field.find(f.project)?.project.title) || f.project || "";
   const title = (f: Finding) =>
-    f.kind === "claudeMd"
-      ? t("coach.claudeMd.title", { p: appTitle(f) })
+    perApp(f)
+      ? t(`coach.${f.kind}.title` as Key, { p: appTitle(f), n: f.sessions })
       : t(`coach.${f.id}.title` as Key);
   const why = (f: Finding) =>
-    f.kind === "claudeMd"
-      ? t("coach.claudeMd.why")
+    perApp(f)
+      ? t(`coach.${f.kind}.why` as Key, { n: f.sessions })
       : t(`coach.${f.id}.why` as Key, { n: f.sessions });
 
   async function create(finding: Finding) {
@@ -64,23 +72,29 @@
           {#if open}
             <div class="detail">
               <b>{t("coach.adds")}</b>
-              {#if finding.kind === "claudeMd"}
-                <p>{t("coach.claudeMd.adds")}</p>
+              {#if perApp(finding)}
+                <p>{t(`coach.${finding.kind}.adds` as Key)}</p>
               {:else}
                 <blockquote dir="auto">{ruleOf(finding.id as HabitId)}</blockquote>
               {/if}
               <b>{t("coach.where")}</b>
-              <p>{t(finding.kind === "claudeMd" ? "coach.where.claudeMd" : "coach.where.rule")}</p>
+              <p>{t(`coach.where.${finding.kind}` as Key)}</p>
               {#if finding.examples.length}
-                <b>{t("coach.evidence")}</b>
-                <p>{t("coach.evidence.sub", { n: finding.sessions })}</p>
+                <b
+                  >{t(
+                    finding.kind === "supervisor" ? "coach.supervisor.open" : "coach.evidence",
+                  )}</b
+                >
+                {#if finding.kind !== "supervisor"}
+                  <p>{t("coach.evidence.sub", { n: finding.sessions })}</p>
+                {/if}
                 <ul>
                   {#each finding.examples as example, i (i)}<li dir="auto">“{example}”</li>{/each}
                 </ul>
               {/if}
               <details>
                 <summary>{t("coach.told")}</summary>
-                <pre dir="ltr">{promptFor(finding)}</pre>
+                <pre dir="ltr">{promptFor(finding, terms.list)}</pre>
               </details>
             </div>
           {:else}

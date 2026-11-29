@@ -16,6 +16,7 @@
   const choosing = $derived(bulk.choosing(group));
   // A row that left the section (deleted elsewhere, or moved) no longer counts.
   const chosen = $derived(bulk.chosen.filter((key) => keys.includes(key)));
+  const allChosen = $derived(keys.length > 0 && chosen.length === keys.length);
   let asking = $state(false);
   let busy = $state(false);
 
@@ -52,7 +53,7 @@
   {:else}
     <span class="tools">
       <button class="btn quiet sm" onclick={() => bulk.toggleAll(keys)}
-        >{t("sessions.bulk.all")}</button
+        >{t(allChosen ? "sessions.bulk.none" : "sessions.bulk.all")}</button
       >
       <button class="btn pinkb sm" disabled={!chosen.length} onclick={() => (asking = true)}
         >{t("sessions.bulk.delete", { n: chosen.length })}</button

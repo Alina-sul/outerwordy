@@ -1,7 +1,8 @@
 //! The Coach: looks at how the person uses Claude on this Mac and finds what is worth setting up.
 //!
-//! Two cheap, local signals and no model call: which project folders have no `CLAUDE.md`, and
-//! which instructions keep being retyped in Claude Code's own prompt history. The window turns
+//! Cheap, local signals and no model call: which project folders have no `CLAUDE.md`, which
+//! instructions keep being retyped in Claude Code's own prompt history, and which apps have so
+//! many sessions open at once that one session should coordinate them. The window turns
 //! each finding into a suggestion with one button; a Claude session then writes the file.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -12,6 +13,8 @@ use serde::{Deserialize, Serialize};
 
 /// An instruction counts as a habit once this many different sessions carry it.
 pub const MIN_SESSIONS: usize = 3;
+/// An app with this many Claude sessions open at once is worth a supervisor session.
+pub const SUPERVISE_AT: usize = 3;
 /// A rule that already exists carries this marker plus the habit's id, so it is not offered twice.
 pub const MARKER: &str = "outerwordy:";
 /// How many of the person's own prompts a finding carries as evidence, and how long each may be.
@@ -27,6 +30,10 @@ pub enum FindingKind {
     Rule,
     /// A retyped procedure that should be a skill.
     Skill,
+    /// A retyped role ("act as a reviewer") that should be a subagent.
+    Agent,
+    /// Several sessions open on one app, worth one session that coordinates them.
+    Supervisor,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -58,12 +65,13 @@ struct Habit {
 
 /// The habits worth catching, from the study of how inventors prompt: each is something typed
 /// into many specs that belongs in a rule or a skill instead.
-const HABITS: [Habit; 6] = [
+const HABITS: [Habit; 7] = [
     Habit { id: "keep-what-works", kind: FindingKind::Rule, phrases: &["preserve", "don't break", "do not break", "dont break", "without breaking", "keep everything", "existing functionality"] },
     Habit { id: "inspect-first", kind: FindingKind::Rule, phrases: &["inspect the", "investigate the existing", "look at the existing", "read the existing", "inspect first"] },
     Habit { id: "extend-not-rebuild", kind: FindingKind::Rule, phrases: &["don't create a new", "do not create a new", "dont create a new", "extend the existing", "not a new app"] },
     Habit { id: "explain-simply", kind: FindingKind::Rule, phrases: &["explain simply", "explain it simply", "simple words", "in simple terms", "explain like"] },
     Habit { id: "hardware-steps", kind: FindingKind::Skill, phrases: &["card is in", "put the card", "i ejected", "ejected", "i flashed", "flashed it", "plugged it", "i plugged"] },
+    Habit { id: "role-agent", kind: FindingKind::Agent, phrases: &["act as a", "act as an", "you are a senior", "you are an expert", "as a senior", "as an expert", "pretend you are", "take the role", "play the role"] },
     Habit { id: "check-before-done", kind: FindingKind::Rule, phrases: &["reopen", "re-open the app", "install it", "install the app", "make sure it works", "i don't see it", "i dont see it"] },
 ];
 
@@ -148,6 +156,28 @@ pub fn scan(history: &str, rules: &str, apps: &[App]) -> Vec<Finding> {
     found
 }
 
+/// The apps with at least `SUPERVISE_AT` sessions open, given the app and goal of each open Claude
+/// session. The goals are the evidence, so the person sees which sessions would be coordinated.
+pub fn supervisors<'a>(open: impl IntoIterator<Item = (&'a str, Option<&'a str>)>) -> Vec<Finding> {
+    let mut by_app: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for (app, goal) in open.into_iter().filter(|(app, _)| !app.is_empty()) {
+        by_app.entry(app).or_default().push(goal.map_or_else(String::new, example));
+    }
+    let mut found: Vec<Finding> = by_app
+        .into_iter()
+        .filter(|(_, goals)| goals.len() >= SUPERVISE_AT)
+        .map(|(app, goals)| Finding {
+            id: format!("supervisor:{app}"),
+            kind: FindingKind::Supervisor,
+            project: Some(app.to_owned()),
+            sessions: goals.len(),
+            examples: goals.into_iter().filter(|g| !g.is_empty()).collect(),
+        })
+        .collect();
+    found.sort_by(|a, b| b.sessions.cmp(&a.sessions));
+    found
+}
+
 /// Reads a file the Coach looks at; one that is missing simply has nothing to say.
 pub fn text_of(path: &Path) -> String {
     fs::read_to_string(path).unwrap_or_default()
@@ -168,6 +198,22 @@ mod tests {
         assert_eq!(found.iter().map(|f| (f.id.as_str(), f.sessions)).collect::<Vec<_>>(), [("keep-what-works", 3)]);
         assert_eq!(found[0].examples, ["Preserve existing functionality", "please don't break the mixer", "keep everything else"]);
         assert!(scan(&history, "<!-- outerwordy:keep-what-works -->", &[]).is_empty());
+    }
+
+    #[test]
+    fn a_retyped_role_becomes_an_agent() {
+        let history = [line("Act as a senior reviewer and check this", "a"), line("as an expert in audio, look", "b"), line("pretend you are the tester", "c")].join("\n");
+        let found = scan(&history, "", &[]);
+        assert_eq!(found.iter().map(|f| (f.id.as_str(), f.kind)).collect::<Vec<_>>(), [("role-agent", FindingKind::Agent)]);
+    }
+
+    #[test]
+    fn three_open_sessions_on_one_app_want_a_supervisor() {
+        let open = [("synth", Some("fix the mixer")), ("synth", None), ("synth", Some("add presets")), ("web", Some("x")), ("", Some("no app"))];
+        let found = supervisors(open);
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].id.as_str(), found[0].sessions), ("supervisor:synth", 3));
+        assert_eq!(found[0].examples, ["fix the mixer", "add presets"]);
     }
 
     #[test]

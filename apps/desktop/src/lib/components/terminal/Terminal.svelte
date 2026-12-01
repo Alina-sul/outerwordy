@@ -4,6 +4,7 @@
   import { FitAddon } from "@xterm/addon-fit";
   import "@xterm/xterm/css/xterm.css";
   import * as api from "$lib/terminal/api";
+  import { dropFiles, openLinks, pasteImages } from "$lib/terminal/inputs";
   import {
     TERMINAL_BACKGROUND,
     TERMINAL_FONT,
@@ -39,7 +40,10 @@
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
+    openLinks(term);
     term.open(host);
+    const stopPaste = pasteImages(host, term);
+    const stopDrop = dropFiles(term);
     fit.fit();
 
     let settle: ReturnType<typeof setTimeout> | undefined;
@@ -72,6 +76,8 @@
 
     return () => {
       clearTimeout(settle);
+      stopPaste();
+      stopDrop();
       observer.disconnect();
       typing.dispose();
       resizing.dispose();

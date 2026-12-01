@@ -1,5 +1,5 @@
-//! Images pasted into a new session. Claude Code reads an image from a file path in the prompt,
-//! so the window saves each one and puts its path in the first message.
+//! Images pasted into a new session or a terminal. Claude Code reads an image from a file path,
+//! so the window saves each one and puts its path in the prompt.
 
 use std::fs;
 

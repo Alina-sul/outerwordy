@@ -25,7 +25,8 @@ the latest release through `gh` (`crates/core/src/update.rs`) at launch, every 1
 whenever the window comes to the front (at most once a minute), and show a green update button;
 clicking it swaps the bundle in place and reopens. A yellow
 "update Claude" button beside it appears when Homebrew has a newer `claude-code` (`brew.rs`, checked
-hourly with `brew update`); it runs `brew upgrade claude-code`. `scripts/install-outerwordy.sh` is the one file
+hourly with `brew update`, and from disk on window focus); it runs `brew upgrade claude-code` without
+brew's auto-update, one brew call at a time, and re-checks afterwards. `scripts/install-outerwordy.sh` is the one file
 to send someone: it accepts the repo invitations, installs the newest release, links `ow`, clones
 the data repo and runs `ow init`. Builds are ad-hoc signed, Apple Silicon only.
 

@@ -76,10 +76,14 @@ export const checkUpdate = () =>
   native ? invoke<Update | null>("update_check") : mock.checkUpdate();
 export const applyUpdate = (update: Update) =>
   native ? invoke<void>("update_apply", { update }) : mock.applyUpdate();
-export const checkClaudeUpdate = () =>
-  native ? invoke<ClaudeUpdate | null>("claude_update_check") : mock.checkClaudeUpdate();
+/** `refresh` runs `brew update` first (seconds); without it the answer comes from disk. */
+export const checkClaudeUpdate = (refresh: boolean) =>
+  native
+    ? invoke<ClaudeUpdate | null>("claude_update_check", { refresh })
+    : mock.checkClaudeUpdate();
+/** The version now installed, or null when Claude was already current. */
 export const applyClaudeUpdate = () =>
-  native ? invoke<void>("claude_update_apply") : mock.applyUpdate();
+  native ? invoke<string | null>("claude_update_apply") : mock.applyClaudeUpdate();
 
 /** Every edit the window makes goes through the same envelope as a ChatGPT paste. */
 export function envelope(id: string, patch: Patch, op: Op = "upsert"): string {

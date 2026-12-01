@@ -8,12 +8,18 @@ class ClaudeUpdateStore {
   available = $state<ClaudeUpdate | null>(null);
   upgrading = $state(false);
 
-  /** Quiet on failure, like the app's own update check. */
-  async check(): Promise<void> {
+  /**
+   * Quiet on failure, like the app's own update check. `refresh` also refreshes Homebrew's list
+   * (hourly); the quick form follows an upgrade made elsewhere. Skipped mid-upgrade so the
+   * button cannot flicker back.
+   */
+  async check(refresh: boolean): Promise<void> {
+    if (this.upgrading) return;
     try {
-      this.available = await api.checkClaudeUpdate();
+      const found = await api.checkClaudeUpdate(refresh);
+      if (!this.upgrading) this.available = found;
     } catch {
-      this.available = null;
+      if (!this.upgrading) this.available = null;
     }
   }
 
@@ -21,16 +27,19 @@ class ClaudeUpdateStore {
   async install(): Promise<void> {
     if (!this.available || this.upgrading) return;
     this.upgrading = true;
-    const { latest } = this.available;
     try {
-      await api.applyClaudeUpdate();
+      const installed = await api.applyClaudeUpdate();
       this.available = null;
-      field.say(i18n.t("claudeUpdate.done", { v: latest }));
+      field.say(
+        installed ? i18n.t("claudeUpdate.done", { v: installed }) : i18n.t("claudeUpdate.current"),
+      );
     } catch (e) {
       field.say(i18n.t("claudeUpdate.failed", { e: String(e) }));
     } finally {
       this.upgrading = false;
     }
+    // Whatever happened, show what brew says now rather than what was assumed.
+    await this.check(false);
   }
 }
 

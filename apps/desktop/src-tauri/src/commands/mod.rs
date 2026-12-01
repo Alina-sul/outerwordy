@@ -421,15 +421,16 @@ fn update_check(state: State<AppState>) -> CmdResult<Option<Update>> {
     update::check(&config(&state).update_repo, env!("CARGO_PKG_VERSION")).map_err(err)
 }
 
-/// Asks Homebrew whether Claude Code is behind. Off the main thread: `brew update` takes seconds.
+/// Asks Homebrew whether Claude Code is behind, refreshing its list first when `refresh`. Off the
+/// main thread: `brew update` takes seconds.
 #[tauri::command(async)]
-fn claude_update_check() -> CmdResult<Option<ClaudeUpdate>> {
-    brew::check().map_err(err)
+fn claude_update_check(refresh: bool) -> CmdResult<Option<ClaudeUpdate>> {
+    brew::check(refresh).map_err(err)
 }
 
 /// Upgrades Claude Code with Homebrew; sessions started afterwards use the new version.
 #[tauri::command(async)]
-fn claude_update_apply() -> CmdResult<()> {
+fn claude_update_apply() -> CmdResult<Option<String>> {
     brew::upgrade().map_err(err)
 }
 

@@ -31,12 +31,13 @@ export function startBackground(): () => void {
   // and the gap keeps quick window switching from repeating it.
   let updateCheckedAt = 0;
   const checkUpdate = (minGap: number) => {
-    if (Date.now() - updateCheckedAt < minGap) return;
+    if (Date.now() - updateCheckedAt < minGap) return false;
     updateCheckedAt = Date.now();
     void field.checkUpdate();
+    return true;
   };
   checkUpdate(0);
-  void claudeUpdate.check();
+  void claudeUpdate.check(true);
   alerts.start();
   void terms.watch();
   void terms.loadAgents();
@@ -47,14 +48,14 @@ export function startBackground(): () => void {
     setInterval(() => field.load(), FIELD_REFRESH_MS),
     setInterval(() => field.refreshGithub(), GITHUB_REFRESH_MS),
     setInterval(() => checkUpdate(0), UPDATE_CHECK_MS),
-    setInterval(() => claudeUpdate.check(), CLAUDE_UPDATE_CHECK_MS),
+    setInterval(() => claudeUpdate.check(true), CLAUDE_UPDATE_CHECK_MS),
     setInterval(() => coach.load(), COACH_REFRESH_MS),
     setInterval(() => terms.loadAgents(), AGENTS_REFRESH_MS),
     setInterval(() => usage.load(), USAGE_REFRESH_MS),
   ];
   const onFocus = () => {
     void field.load();
-    checkUpdate(UPDATE_FOCUS_GAP_MS);
+    if (checkUpdate(UPDATE_FOCUS_GAP_MS)) void claudeUpdate.check(false);
   };
   window.addEventListener("focus", onFocus);
 

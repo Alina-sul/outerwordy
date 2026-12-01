@@ -3,6 +3,7 @@
 //! other way is not this module's business, so the check simply finds nothing.
 
 use std::process::Command;
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -29,31 +30,57 @@ pub fn parse_outdated(body: &str) -> Option<ClaudeUpdate> {
     Some(ClaudeUpdate { current, latest })
 }
 
+/// One brew at a time: a check's `brew update` holds Homebrew's lock, and an upgrade started
+/// meanwhile would sit waiting on it for minutes.
+static BREW: Mutex<()> = Mutex::new(());
+
 fn brew(args: &[&str]) -> Result<std::process::Output> {
-    Command::new("brew").args(args).output().map_err(|e| Error::Other(format!("couldn't run brew: {e}")))
+    Command::new("brew")
+        .args(args)
+        // The index is refreshed by `check`; letting `upgrade` refresh it again (and tidy up
+        // afterwards) is what made one click take minutes.
+        .env("HOMEBREW_NO_AUTO_UPDATE", "1")
+        .env("HOMEBREW_NO_INSTALL_CLEANUP", "1")
+        .env("HOMEBREW_NO_ENV_HINTS", "1")
+        .output()
+        .map_err(|e| Error::Other(format!("couldn't run brew: {e}")))
 }
 
-/// Refreshes Homebrew's package list, then asks whether Claude Code is behind. `Ok(None)` when it
-/// is current, not installed with Homebrew, or there is no Homebrew at all.
-pub fn check() -> Result<Option<ClaudeUpdate>> {
-    if Command::new("brew").arg("--version").output().is_err() {
-        return Ok(None);
-    }
-    // Offline is fine: the list on disk still answers, just possibly a little late.
-    let _ = brew(&["update", "--quiet"]);
+fn outdated() -> Result<Option<ClaudeUpdate>> {
     // `--greedy` because a self-updating cask is otherwise never reported as outdated.
     let out = brew(&["outdated", "--greedy", "--json=v2", PACKAGE])?;
     Ok(parse_outdated(&String::from_utf8_lossy(&out.stdout)))
 }
 
-/// Upgrades Claude Code. Running sessions keep the version they started with; new ones get the
-/// upgrade.
-pub fn upgrade() -> Result<()> {
-    let out = brew(&["upgrade", PACKAGE])?;
-    if out.status.success() {
-        return Ok(());
+/// Asks whether Claude Code is behind, first refreshing Homebrew's package list when `refresh`
+/// (slow, so hourly; the quick form answers from the list on disk). `Ok(None)` when it is
+/// current, not installed with Homebrew, or there is no Homebrew at all.
+pub fn check(refresh: bool) -> Result<Option<ClaudeUpdate>> {
+    let _one = BREW.lock().unwrap_or_else(|e| e.into_inner());
+    if Command::new("brew").arg("--version").output().is_err() {
+        return Ok(None);
     }
-    Err(Error::Other(format!("brew upgrade: {}", String::from_utf8_lossy(&out.stderr).trim())))
+    if refresh {
+        // Offline is fine: the list on disk still answers, just possibly a little late.
+        let _ = brew(&["update", "--quiet"]);
+    }
+    outdated()
+}
+
+/// Upgrades Claude Code and confirms brew really moved it, since brew also exits 0 when it skips
+/// the upgrade. `Ok(None)` when it was already current (upgraded elsewhere), else the new version.
+/// Running sessions keep the version they started with; new ones get the upgrade.
+pub fn upgrade() -> Result<Option<String>> {
+    let _one = BREW.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(wanted) = outdated()? else { return Ok(None) };
+    let out = brew(&["upgrade", PACKAGE])?;
+    if !out.status.success() {
+        return Err(Error::Other(format!("brew upgrade: {}", String::from_utf8_lossy(&out.stderr).trim())));
+    }
+    match outdated()? {
+        Some(still) => Err(Error::Other(format!("brew left Claude Code at {}", still.current))),
+        None => Ok(Some(wanted.latest)),
+    }
 }
 
 #[cfg(test)]

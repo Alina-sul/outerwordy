@@ -126,3 +126,7 @@ export interface UsageView {
   account: Account | null;
   limits: Limits | null;
 }
+
+/** What ⌘V puts into a terminal, from `clipboard_read`. */
+export type Clip =
+  { kind: "text"; text: string } | { kind: "image"; path: string } | { kind: "empty" };

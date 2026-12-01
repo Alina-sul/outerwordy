@@ -2,6 +2,7 @@
 //! so the window saves each one and puts its path in the prompt.
 
 use std::fs;
+use std::path::PathBuf;
 
 use tauri::ipc::{InvokeBody, Request};
 
@@ -23,9 +24,14 @@ pub fn image_save(request: Request<'_>) -> CmdResult<String> {
     if bytes.len() > MAX_BYTES {
         return Err("the image is larger than 20 MB".into());
     }
-    let dir = dirs::cache_dir().ok_or("no cache folder")?.join("outerwordy").join("images");
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let path = dir.join(format!("{}.{ext}", uuid::Uuid::new_v4()));
+    let path = new_image_path(ext)?;
     fs::write(&path, bytes).map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().into_owned())
+}
+
+/// A fresh file path for one image with extension `ext`, in a folder that exists.
+pub(super) fn new_image_path(ext: &str) -> CmdResult<PathBuf> {
+    let dir = dirs::cache_dir().ok_or("no cache folder")?.join("outerwordy").join("images");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.join(format!("{}.{ext}", uuid::Uuid::new_v4())))
 }

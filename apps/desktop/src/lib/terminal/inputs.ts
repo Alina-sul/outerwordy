@@ -2,7 +2,7 @@ import type { Terminal } from "@xterm/xterm";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { clipboardWrite, imageSave } from "$lib/terminal/api";
+import { clipboardRead, clipboardWrite, imageSave } from "$lib/terminal/api";
 
 const native = "__TAURI_INTERNALS__" in window;
 
@@ -43,19 +43,29 @@ function clipboardPayload(data: string): string | null {
   }
 }
 
+/** ⌘V through the app: text as typed-in paste, an image as a path Claude Code attaches. */
+async function pasteClipboard(term: Terminal): Promise<void> {
+  const clip = await clipboardRead();
+  if (clip.kind === "text") term.paste(clip.text);
+  else if (clip.kind === "image") term.paste(`${quotePath(clip.path)} `);
+}
+
 /**
- * Copying out of the terminal. ⌘C copies the selection (the webview's own Copy finds nothing to
- * copy in xterm's drawn selection), and Claude Code's copy, sent as OSC 52, reaches the
- * clipboard too. Option-drag selects even while Claude is listening to the mouse.
- * @param term the terminal to copy from
+ * ⌘C and ⌘V in the terminal. The webview's own Copy finds nothing in xterm's drawn selection and
+ * its Paste does not reliably reach the terminal, so in the app both go through the Mac's
+ * clipboard directly. Claude Code's copy, sent as OSC 52, reaches the clipboard too, and
+ * Option-drag selects even while Claude is listening to the mouse.
+ * @param term the terminal to copy from and paste into
  */
-export function copyText(term: Terminal): void {
+export function clipboardKeys(term: Terminal): void {
   term.options.macOptionClickForcesSelection = true;
   term.attachCustomKeyEventHandler((e) => {
-    const copy = e.type === "keydown" && e.metaKey && e.key.toLowerCase() === "c";
-    if (!copy || !term.hasSelection()) return true;
+    if (e.type !== "keydown" || !e.metaKey || e.altKey || e.ctrlKey) return true;
+    const key = e.key.toLowerCase();
+    if (key === "c" && term.hasSelection()) void clipboardWrite(term.getSelection());
+    else if (key === "v" && native) void pasteClipboard(term);
+    else return true;
     e.preventDefault();
-    void clipboardWrite(term.getSelection());
     return false;
   });
   term.parser.registerOscHandler(OSC_CLIPBOARD, (data) => {
@@ -66,8 +76,8 @@ export function copyText(term: Terminal): void {
 }
 
 /**
- * ⌘V with an image on the clipboard saves it and pastes its path, which Claude Code attaches as
- * an image. Text pastes are left to the terminal.
+ * Paste from the Edit menu with an image on the clipboard saves it and pastes its path, which
+ * Claude Code attaches as an image. Text pastes are left to the terminal; ⌘V is `clipboardKeys`.
  * @param host the element around the terminal
  * @param term the terminal the path goes into
  * @returns stops listening

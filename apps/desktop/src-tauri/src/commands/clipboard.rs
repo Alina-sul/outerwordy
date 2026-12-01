@@ -1,10 +1,25 @@
-//! Text copied out of a terminal. The webview's own Copy does not see xterm's selection, and
-//! Claude Code's copy arrives as an OSC 52 escape, so the window hands the text to `pbcopy`.
+//! The Mac's clipboard for the terminal. The webview's own Copy does not see xterm's selection
+//! and its Paste is unreliable, so the window copies and pastes through `pbcopy`, `pbpaste` and,
+//! for a screenshot, AppleScript.
 
+use std::fs;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+use serde::Serialize;
+
+use super::image::new_image_path;
 use super::{err, CmdResult};
+
+/// What ⌘V puts into the terminal.
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Clip {
+    Text { text: String },
+    /// An image saved to a file; Claude Code attaches an image from its path.
+    Image { path: String },
+    Empty,
+}
 
 /// Puts `text` on the Mac's clipboard.
 #[tauri::command]
@@ -13,4 +28,38 @@ pub fn clipboard_write(text: String) -> CmdResult<()> {
     child.stdin.take().ok_or("pbcopy has no input")?.write_all(text.as_bytes()).map_err(err)?;
     let status = child.wait().map_err(err)?;
     if status.success() { Ok(()) } else { Err(format!("pbcopy failed: {status}")) }
+}
+
+/// Reads the clipboard: its text when it has any, else an image saved as a PNG file.
+#[tauri::command(async)]
+pub fn clipboard_read() -> CmdResult<Clip> {
+    let out = Command::new("pbpaste").output().map_err(err)?;
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    if !text.is_empty() {
+        return Ok(Clip::Text { text });
+    }
+    Ok(save_png()?.map_or(Clip::Empty, |path| Clip::Image { path }))
+}
+
+/// Writes the clipboard's PNG data to a new file, or None when it holds no image.
+fn save_png() -> CmdResult<Option<String>> {
+    let path = new_image_path("png")?;
+    let target = path.to_string_lossy().into_owned();
+    let script = [
+        format!("set f to open for access POSIX file \"{target}\" with write permission"),
+        "write (the clipboard as «class PNGf») to f".to_owned(),
+        "close access f".to_owned(),
+    ];
+    let ok = Command::new("osascript")
+        .args(script.iter().flat_map(|line| ["-e", line.as_str()]))
+        .output()
+        .map_err(err)?
+        .status
+        .success();
+    let written = fs::metadata(&path).map(|m| m.len() > 0).unwrap_or(false);
+    if ok && written {
+        return Ok(Some(target));
+    }
+    let _ = fs::remove_file(&path);
+    Ok(None)
 }

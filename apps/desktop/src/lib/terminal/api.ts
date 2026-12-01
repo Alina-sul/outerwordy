@@ -4,6 +4,7 @@ import * as mock from "./mock";
 import type {
   Agent,
   AskMode,
+  Clip,
   AskReply,
   DigestKind,
   SoundName,
@@ -112,6 +113,9 @@ export const imageSave = (bytes: Uint8Array, ext: string) =>
 /** Puts text on the clipboard. The webview's own Copy does not reach a terminal's selection. */
 export const clipboardWrite = (text: string) =>
   native ? invoke<void>("clipboard_write", { text }) : navigator.clipboard.writeText(text);
+
+/** Reads the clipboard for ⌘V: text, or an image saved where Claude can read it. Native only. */
+export const clipboardRead = () => invoke<Clip>("clipboard_read");
 
 /** Stops a background agent and takes it off Claude's list. A plain browser has none. */
 /** The signed-in account and plan limits. A plain browser has neither. */

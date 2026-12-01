@@ -4,7 +4,7 @@
   import { FitAddon } from "@xterm/addon-fit";
   import "@xterm/xterm/css/xterm.css";
   import * as api from "$lib/terminal/api";
-  import { copyText, dropFiles, openLinks, pasteImages } from "$lib/terminal/inputs";
+  import { clipboardKeys, dropFiles, openLinks, pasteImages } from "$lib/terminal/inputs";
   import {
     TERMINAL_BACKGROUND,
     TERMINAL_FONT,
@@ -41,7 +41,7 @@
     const fit = new FitAddon();
     term.loadAddon(fit);
     openLinks(term);
-    copyText(term);
+    clipboardKeys(term);
     term.open(host);
     const stopPaste = pasteImages(host, term);
     const stopDrop = dropFiles(term);

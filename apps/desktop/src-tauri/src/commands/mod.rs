@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, Utc};
+use ow_core::brew::{self, ClaudeUpdate};
 use ow_core::cache::Cache;
 use ow_core::discover::{self, Candidate};
 use ow_core::github::{self, GhUser};
@@ -420,6 +421,18 @@ fn update_check(state: State<AppState>) -> CmdResult<Option<Update>> {
     update::check(&config(&state).update_repo, env!("CARGO_PKG_VERSION")).map_err(err)
 }
 
+/// Asks Homebrew whether Claude Code is behind. Off the main thread: `brew update` takes seconds.
+#[tauri::command(async)]
+fn claude_update_check() -> CmdResult<Option<ClaudeUpdate>> {
+    brew::check().map_err(err)
+}
+
+/// Upgrades Claude Code with Homebrew; sessions started afterwards use the new version.
+#[tauri::command(async)]
+fn claude_update_apply() -> CmdResult<()> {
+    brew::upgrade().map_err(err)
+}
+
 /// Downloads the release, swaps this app's bundle and reopens it.
 #[tauri::command(async)]
 fn update_apply(app: tauri::AppHandle, state: State<AppState>, update: Update) -> CmdResult<()> {
@@ -433,5 +446,5 @@ fn update_apply(app: tauri::AppHandle, state: State<AppState>, update: Update) -
 }
 
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![load_field, refresh_github, preview_all, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review, app_version, update_check, update_apply, today::plan_day, today::set_run, today::clear_day, terminal::term_list, terminal::term_start, terminal::agents_list, terminal::agent_open, terminal::agent_remove, image::image_save, terminal::term_attach, terminal::term_write, terminal::term_resize, terminal::term_detach, terminal::term_end, terminal::notify, terminal::notes_read, terminal::notes_write, coach::coach_scan, sound::play_sound, ask::ask, ask::digest, selftest::selftest_wanted, selftest::selftest_report, usage::usage_read]
+    tauri::generate_handler![load_field, refresh_github, preview_all, apply, add_candidate, exclude_path, sync, continue_in_terminal, reveal, save_config, review, app_version, update_check, update_apply, claude_update_check, claude_update_apply, today::plan_day, today::set_run, today::clear_day, terminal::term_list, terminal::term_start, terminal::agents_list, terminal::agent_open, terminal::agent_remove, image::image_save, terminal::term_attach, terminal::term_write, terminal::term_resize, terminal::term_detach, terminal::term_end, terminal::notify, terminal::notes_read, terminal::notes_write, coach::coach_scan, sound::play_sound, ask::ask, ask::digest, selftest::selftest_wanted, selftest::selftest_report, usage::usage_read]
 }

@@ -5,6 +5,7 @@ import * as mock from "./mock";
 import type {
   ApplyResult,
   Budget,
+  ClaudeUpdate,
   Config,
   DayRun,
   Field,
@@ -75,6 +76,10 @@ export const checkUpdate = () =>
   native ? invoke<Update | null>("update_check") : mock.checkUpdate();
 export const applyUpdate = (update: Update) =>
   native ? invoke<void>("update_apply", { update }) : mock.applyUpdate();
+export const checkClaudeUpdate = () =>
+  native ? invoke<ClaudeUpdate | null>("claude_update_check") : mock.checkClaudeUpdate();
+export const applyClaudeUpdate = () =>
+  native ? invoke<void>("claude_update_apply") : mock.applyUpdate();
 
 /** Every edit the window makes goes through the same envelope as a ChatGPT paste. */
 export function envelope(id: string, patch: Patch, op: Op = "upsert"): string {

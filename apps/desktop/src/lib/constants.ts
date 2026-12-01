@@ -77,6 +77,8 @@ export const GITHUB_REFRESH_MS = 10 * 60_000;
 export const UPDATE_CHECK_MS = 10 * 60_000;
 /** Bringing the window to the front checks again, at most this often. */
 export const UPDATE_FOCUS_GAP_MS = 60_000;
+/** How often Homebrew is asked about a newer Claude Code: `brew update` is too slow to run often. */
+export const CLAUDE_UPDATE_CHECK_MS = 60 * 60_000;
 /** The Coach reads the prompt history again a few times a day; habits change slowly. */
 /** ⌘+ and ⌘− move the window's zoom by this much, between these two ends. */
 export const TEXT_STEP = 0.1;

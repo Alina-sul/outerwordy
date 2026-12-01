@@ -7,6 +7,7 @@
 
 pub mod agents;
 pub mod ask;
+pub mod brew;
 pub mod cache;
 pub mod coach;
 pub mod config;

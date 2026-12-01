@@ -23,7 +23,9 @@ alerts, session notes and a Coach around them. A Mac app (Tauri 2, Rust core, Sv
 `Outerwordy-macos-arm64.tar.gz` to a GitHub Release and tags `v<version>`. Installed copies check
 the latest release through `gh` (`crates/core/src/update.rs`) at launch, every 10 minutes and
 whenever the window comes to the front (at most once a minute), and show a green update button;
-clicking it swaps the bundle in place and reopens. `scripts/install-outerwordy.sh` is the one file
+clicking it swaps the bundle in place and reopens. A yellow
+"update Claude" button beside it appears when Homebrew has a newer `claude-code` (`brew.rs`, checked
+hourly with `brew update`); it runs `brew upgrade claude-code`. `scripts/install-outerwordy.sh` is the one file
 to send someone: it accepts the repo invitations, installs the newest release, links `ow`, clones
 the data repo and runs `ow init`. Builds are ad-hoc signed, Apple Silicon only.
 

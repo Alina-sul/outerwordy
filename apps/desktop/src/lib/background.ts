@@ -4,10 +4,12 @@ import {
   COACH_REFRESH_MS,
   FIELD_REFRESH_MS,
   GITHUB_REFRESH_MS,
+  CLAUDE_UPDATE_CHECK_MS,
   UPDATE_CHECK_MS,
   UPDATE_FOCUS_GAP_MS,
 } from "$lib/constants";
 import { alerts } from "$lib/stores/alerts.svelte";
+import { claudeUpdate } from "$lib/stores/claudeUpdate.svelte";
 import { coach } from "$lib/stores/coach.svelte";
 import { field } from "$lib/stores/field.svelte";
 import { terms } from "$lib/stores/terms.svelte";
@@ -34,6 +36,7 @@ export function startBackground(): () => void {
     void field.checkUpdate();
   };
   checkUpdate(0);
+  void claudeUpdate.check();
   alerts.start();
   void terms.watch();
   void terms.loadAgents();
@@ -44,6 +47,7 @@ export function startBackground(): () => void {
     setInterval(() => field.load(), FIELD_REFRESH_MS),
     setInterval(() => field.refreshGithub(), GITHUB_REFRESH_MS),
     setInterval(() => checkUpdate(0), UPDATE_CHECK_MS),
+    setInterval(() => claudeUpdate.check(), CLAUDE_UPDATE_CHECK_MS),
     setInterval(() => coach.load(), COACH_REFRESH_MS),
     setInterval(() => terms.loadAgents(), AGENTS_REFRESH_MS),
     setInterval(() => usage.load(), USAGE_REFRESH_MS),

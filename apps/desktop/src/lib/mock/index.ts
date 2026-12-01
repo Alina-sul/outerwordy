@@ -6,6 +6,7 @@ import { sigilPreview } from "../species";
 import type {
   ApplyResult,
   Budget,
+  ClaudeUpdate,
   Config,
   DayRun,
   Field,
@@ -334,3 +335,5 @@ export const checkUpdate = async (): Promise<Update | null> =>
     ? { tag: "v9.9.9", version: "9.9.9", notes: "Sample release notes.", url: "" }
     : null;
 export const applyUpdate = async (): Promise<void> => {};
+export const checkClaudeUpdate = async (): Promise<ClaudeUpdate | null> =>
+  location.hash.includes("claude-update=1") ? { current: "2.1.300", latest: "2.1.326" } : null;

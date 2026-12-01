@@ -1,5 +1,6 @@
 <script lang="ts">
   import { isolate } from "$lib/format";
+  import { claudeUpdate } from "$lib/stores/claudeUpdate.svelte";
   import { coach } from "$lib/stores/coach.svelte";
   import { field } from "$lib/stores/field.svelte";
   import { nav, NUMBERED_SCREENS, type Screen } from "$lib/stores/nav.svelte";
@@ -70,6 +71,17 @@
   {#if field.update}
     <button class="update" disabled={field.updating} onclick={() => field.installUpdate()}>
       {field.updating ? t("update.busy") : t("update.get", { v: field.update.version })}
+    </button>
+  {/if}
+  {#if claudeUpdate.available}
+    <button
+      class="update claude"
+      disabled={claudeUpdate.upgrading}
+      onclick={() => claudeUpdate.install()}
+    >
+      {claudeUpdate.upgrading
+        ? t("claudeUpdate.busy")
+        : t("claudeUpdate.get", { v: claudeUpdate.available.latest })}
     </button>
   {/if}
   <button class="btn sm" aria-label={t("new.button")} onclick={() => (nav.overlay = "new")}
@@ -163,6 +175,9 @@
     font-size: 12px;
     font-weight: 600;
     white-space: nowrap;
+  }
+  .update.claude {
+    background: var(--amber);
   }
   .update:hover {
     filter: brightness(1.1);

@@ -55,7 +55,7 @@ export function advice(term: Term): Advice | null {
   return tokens >= CONTEXT_WARN ? "compact" : null;
 }
 
-/** The sound a waiting session makes: a permission is the urgent one, the rest are questions. */
+/** The sound a waiting session makes (both are the "ready" bell reversed); each has its own switch. */
 export const needSound = (need: Need): Extract<SoundName, "permission" | "question"> =>
   need.kind === "permission" ? "permission" : "question";
 

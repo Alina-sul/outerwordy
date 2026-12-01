@@ -138,3 +138,9 @@ real terminal instead of around planning:
 Not built yet, in the order planned: the virtual dev team in claude-infra (Checker and Saver
 first), attaching to sessions started outside the app, the hardware and stuck alerts, the Coach's
 card under the terminal, and Alina's merge queue.
+
+## 2026-12-01 — "Needs you" sounds are the ready bell reversed
+
+Dor asked for a distinctive sound when a session needs something: the regular "ready" phrase
+played backwards. Permission and question both use it (`sounds/synth.py`, `REVERSED`); each still
+has its own switch in Settings.

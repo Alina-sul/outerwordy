@@ -2,8 +2,6 @@
 import math, struct, sys, wave, os
 SR = 44100
 PHRASE = {  # semitones from A3, step between notes (s), note length (s), level
-    "permission-needed": ([12, 19], .085, .12, .9),
-    "question-for-you": ([7, 10, 17], .08, .11, .9),
     "hands-needed": ([-12, -12, 12], .1, .1, .9),
     "ready-to-try": ([0, 4, 7, 12, 16], .055, .13, .9),
     "stuck-or-stopped": ([3, -1, -9], .12, .2, .9),
@@ -46,6 +44,16 @@ def pluck(f, dur, vel):
     k = math.log(1 / 6) / (dur * 1.5 * SR)
     y = lowpass(raw, lambda i: f * 6 * math.exp(k * min(i, dur * 1.5 * SR)), 3)
     return [y[i] * env(i, n, vel * .7) for i in range(n)]
+# A session that needs the person plays the "ready" phrase backwards: the same bell, swelling in
+# instead of ringing out, so it is recognisably related yet impossible to mistake for "done".
+REVERSED = {"permission-needed": "ready-to-try", "question-for-you": "ready-to-try"}
+def reverse(data):
+    data = data[::-1]
+    start = next(i for i, x in enumerate(data) if abs(x) > .002)
+    data = data[start:]
+    fade = int(.01 * SR)
+    for i in range(fade): data[len(data) - 1 - i] *= i / fade
+    return data
 VOICE = {"acid": acid, "fm-bell": fm, "chip": chip, "analog-pluck": pluck}
 def render(voice, name):
     notes, step, dur, vel = PHRASE[name]
@@ -64,8 +72,8 @@ def render(voice, name):
 out = sys.argv[1]
 for voice in VOICE:
     os.makedirs(os.path.join(out, voice), exist_ok=True)
-    for name in PHRASE:
-        data = render(voice, name)
+    for name in [*PHRASE, *REVERSED]:
+        data = reverse(render(voice, REVERSED[name])) if name in REVERSED else render(voice, name)
         with wave.open(os.path.join(out, voice, name + ".wav"), "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
             w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, x)) * 32767)) for x in data))

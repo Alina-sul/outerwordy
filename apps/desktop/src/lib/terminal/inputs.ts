@@ -2,7 +2,7 @@ import type { Terminal } from "@xterm/xterm";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { imageSave } from "$lib/terminal/api";
+import { clipboardWrite, imageSave } from "$lib/terminal/api";
 
 const native = "__TAURI_INTERNALS__" in window;
 
@@ -26,6 +26,43 @@ export function openLinks(term: Terminal): void {
   const open = (_e: MouseEvent, uri: string) => void openUrl(uri);
   term.loadAddon(new WebLinksAddon(open));
   term.options.linkHandler = { activate: open, allowNonHttpProtocols: false };
+}
+
+/** OSC 52: a program in the terminal setting the clipboard. */
+const OSC_CLIPBOARD = 52;
+
+/** Decodes an OSC 52 payload (`c;<base64>`) as UTF-8 text, or null for a query or bad data. */
+function clipboardPayload(data: string): string | null {
+  const encoded = data.slice(data.indexOf(";") + 1);
+  if (!encoded || encoded === "?") return null;
+  try {
+    const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Copying out of the terminal. ⌘C copies the selection (the webview's own Copy finds nothing to
+ * copy in xterm's drawn selection), and Claude Code's copy, sent as OSC 52, reaches the
+ * clipboard too. Option-drag selects even while Claude is listening to the mouse.
+ * @param term the terminal to copy from
+ */
+export function copyText(term: Terminal): void {
+  term.options.macOptionClickForcesSelection = true;
+  term.attachCustomKeyEventHandler((e) => {
+    const copy = e.type === "keydown" && e.metaKey && e.key.toLowerCase() === "c";
+    if (!copy || !term.hasSelection()) return true;
+    e.preventDefault();
+    void clipboardWrite(term.getSelection());
+    return false;
+  });
+  term.parser.registerOscHandler(OSC_CLIPBOARD, (data) => {
+    const text = clipboardPayload(data);
+    if (text) void clipboardWrite(text);
+    return true;
+  });
 }
 
 /**

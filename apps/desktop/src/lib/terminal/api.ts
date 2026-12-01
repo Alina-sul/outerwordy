@@ -109,6 +109,10 @@ export const imageSave = (bytes: Uint8Array, ext: string) =>
     ? invoke<string>("image_save", bytes, { headers: { ext } })
     : Promise.resolve(`/tmp/pasted.${ext}`);
 
+/** Puts text on the clipboard. The webview's own Copy does not reach a terminal's selection. */
+export const clipboardWrite = (text: string) =>
+  native ? invoke<void>("clipboard_write", { text }) : navigator.clipboard.writeText(text);
+
 /** Stops a background agent and takes it off Claude's list. A plain browser has none. */
 /** The signed-in account and plan limits. A plain browser has neither. */
 export const usageRead = () =>

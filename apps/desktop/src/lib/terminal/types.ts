@@ -19,6 +19,8 @@ export interface Agent {
   startedAt: number | null;
   /** The app whose folder it works in, when it is one of the apps here. */
   project: string | null;
+  /** The terminal here whose session Claude moved into this agent; that pane shows it. */
+  term: string | null;
 }
 export type Activity = "idle" | "running" | "needs" | "ended";
 /** What a waiting session wants from the person. */

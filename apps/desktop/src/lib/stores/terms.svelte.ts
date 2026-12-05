@@ -78,9 +78,20 @@ class TermStore {
    * opened from Claude's list has none, so Claude's own word for it is used.
    */
   activity(term: Term): Activity {
-    if (term.kind !== "agent") return activityOf(term);
-    const state = this.agents.find((a) => a.id === term.id)?.state;
+    const moved = this.movedTo(term);
+    if (term.kind !== "agent" && !moved) return activityOf(term);
+    const state = (moved ?? this.agents.find((a) => a.id === term.id))?.state;
     return state === "blocked" ? "needs" : state === "working" ? "running" : "idle";
+  }
+
+  /**
+   * The agent Claude moved this session into, when it did. The pane then talks to that agent,
+   * and both the pane's own Claude and the agent report to it, so the agent's word is the one
+   * that holds.
+   */
+  movedTo(term: Term): Agent | null {
+    if (term.kind !== "claude") return null;
+    return this.agents.find((a) => a.term === term.id && a.state !== "ended") ?? null;
   }
 
   /** Opens one of Claude's background agents in a terminal here; `null` when it could not. */
@@ -102,7 +113,8 @@ class TermStore {
 
   /** The conversation a terminal shows now: its own, or one switched to inside Claude. */
   shownSession(term: Term): string {
-    if (term.kind !== "agent") return term.state?.sessionId ?? term.id;
+    if (term.kind !== "agent")
+      return this.movedTo(term)?.sessionId ?? term.state?.sessionId ?? term.id;
     const id = this.agentShown[term.id] ?? term.id;
     return this.agents.find((a) => a.id === id)?.sessionId ?? id;
   }

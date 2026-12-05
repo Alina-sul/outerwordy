@@ -53,6 +53,9 @@ pub struct Agent {
     /// The project whose folder the agent works in; filled in by the caller, never by Claude.
     #[serde(default)]
     pub project: Option<String>,
+    /// The terminal here whose session Claude moved into this agent; filled in by `list`.
+    #[serde(default)]
+    pub term: Option<String>,
 }
 
 fn resting() -> AgentState {
@@ -78,16 +81,36 @@ pub fn parse(json: &str) -> Vec<Agent> {
     found
 }
 
-/// Every agent Claude knows on this Mac, running or ended, as its agents view lists them. Empty
-/// when Claude is not installed or has none.
+/// The terminal named in a job's saved launch flags: a session started here carries
+/// `--term '<id>'` in its hooks, and Claude keeps those flags when it moves the session into a
+/// background agent. Only an id made of hex digits and dashes is taken.
+pub fn term_in(job_state: &str) -> Option<String> {
+    let start = job_state.find("--term '")? + "--term '".len();
+    let id: String = job_state[start..].chars().take_while(|c| c.is_ascii_hexdigit() || *c == '-').collect();
+    (!id.is_empty() && job_state[start + id.len()..].starts_with('\'')).then_some(id)
+}
+
+/// Which terminal here an agent came from. Claude's job files are not a stable interface, so a
+/// file that is missing or changed shape only means no link.
+fn term_of(id: &str) -> Option<String> {
+    let path = dirs::home_dir()?.join(".claude").join("jobs").join(id).join("state.json");
+    term_in(&std::fs::read_to_string(path).ok()?)
+}
+
+/// Every agent Claude knows on this Mac, running or ended, as its agents view lists them, each
+/// linked to the terminal here it was moved out of. Empty when Claude is not installed or has none.
 pub fn list() -> Vec<Agent> {
-    Command::new("claude")
+    let mut found = Command::new("claude")
         .args(["agents", "--json", "--all"])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
         .map(|out| parse(&String::from_utf8_lossy(&out.stdout)))
-        .unwrap_or_default()
+        .unwrap_or_default();
+    for agent in found.iter_mut().filter(|a| a.state != AgentState::Ended) {
+        agent.term = agent.id.as_deref().and_then(term_of);
+    }
+    found
 }
 
 /// How many `claude rm` run at once when many agents are deleted together.
@@ -148,6 +171,14 @@ mod tests {
         assert_eq!((agents[1].id.as_deref(), agents[1].kind, agents[1].state), (None, AgentKind::Interactive, AgentState::Resting));
         assert_eq!((agents[0].started_at, agents[1].started_at), (Some(1), None));
         assert!(parse("not json").is_empty());
+    }
+
+    #[test]
+    fn a_moved_session_names_its_terminal() {
+        let state = r#"{"respawnFlags":["--settings","{\"command\":\"'/A/ow' hook Stop --term 'd7af-12ab'\"}"]}"#;
+        assert_eq!(term_in(state).as_deref(), Some("d7af-12ab"));
+        assert_eq!(term_in(r#"{"x":"--term 'abc; rm'"}"#), None, "anything but an id is refused");
+        assert_eq!(term_in("{}"), None);
     }
 
     #[test]

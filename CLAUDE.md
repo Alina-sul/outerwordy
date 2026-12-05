@@ -90,6 +90,9 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
   (folded at first), resumed in their own folder when opened and deleted in bulk (`claude rm`,
   one config write). ⌘A and Summarize find a transcript the hooks never reported by its
   conversation id (`transcript_for` in `commands/ask.rs`).
+  When Claude moves a session started here into a background agent, the agent's job file still
+  names the terminal (`--term`, read by `agents::term_of`); that pane then shows the agent's
+  conversation and state, and the agent gets no row of its own (`terms.movedTo`).
 - **Only reading buttons under the terminal.** The terminal is the real Claude Code; anything the
   person can type there does not get a button. Compact and Fresh start are the exception because
   the app knows when they are due (`advice` in `lib/terminal/describe.ts`).

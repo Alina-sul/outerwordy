@@ -129,7 +129,11 @@ export function outsideRows(query: string): OutsideRows {
     matchesQuery(query, [row.title, row.app?.project.title, row.app?.project.id]);
   const sessions = allSessions();
   const known = terms.agents.filter(
-    (a) => !openHere(a.id) && !openHere(a.sessionId) && !deleted(a.sessionId ?? a.id),
+    (a) =>
+      !openHere(a.id) &&
+      !openHere(a.sessionId) &&
+      !terms.byId(a.term) &&
+      !deleted(a.sessionId ?? a.id),
   );
   const byMood: Partial<Record<Mood, OutsideRow[]>> = {};
   const done: OutsideRow[] = [];

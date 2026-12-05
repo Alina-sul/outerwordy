@@ -164,3 +164,13 @@ them. Plan, as its own task:
 5. **Then** the session sidebar on top (design: https://claude.ai/artifact/QH1gCoUv4dveJDUFT5mM5U).
 
 Sessions already open in their own terminals show as agents running elsewhere until restarted.
+
+**2026-12-06 finding, after step 1 (v0.8.24):** a pane's `claude attach` reports to nobody which
+agent it shows. It execs into `claude agents`, writes no `~/.claude/sessions/<pid>.json`, talks
+only to the daemon's `control.sock`, and `claude agents --json` has no attached/viewer field.
+A status line runs inside the agent with that agent's own `--term`, so it cannot name the pane
+either. Step 3's "no screen reading" does not hold: ← inside Claude stays visible only on the
+screen (`agentScreen.ts`). Step 1 already covers most of step 2: the rows for sessions started here
+are their agents (mood from the agent through `terms.movedTo`, one row each). An agents-only
+rail would drop shells and sessions that were open before 0.8.24.
+Dor's call (2026-12-06): pause the rebuild; test 0.8.24 first and fix what it shows.

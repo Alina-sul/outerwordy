@@ -2,14 +2,17 @@
   import { initial, resetLabel } from "$lib/format";
   import { t, type Key } from "$lib/i18n/index.svelte";
   import { field } from "$lib/stores/field.svelte";
+  import { rail } from "$lib/stores/rail.svelte";
   import { terms } from "$lib/stores/terms.svelte";
   import { usage } from "$lib/stores/usage.svelte";
-  import { CONTEXT_FULL, HEAVY_MAX, type AuthAction } from "$lib/terminal/constants";
+  import { CONTEXT_FULL, HEAVY_MAX, USAGE_GROUP, type AuthAction } from "$lib/terminal/constants";
   import type { UsageWindow } from "$lib/terminal/types";
 
   const account = $derived(usage.view.account);
   const limits = $derived(usage.view.limits);
   const plan = $derived(account?.plan?.replaceAll("_", " "));
+  /** Hidden: one line with the account and what is left, folded like a rail section. */
+  const hidden = $derived(rail.isFolded(USAGE_GROUP));
 
   const meters = $derived<{ label: Key; window: UsageWindow | null }[]>([
     { label: "usage.session", window: limits?.fiveHour ?? null },
@@ -33,7 +36,7 @@
   );
 </script>
 
-<section class="usage">
+<section class="usage" class:hidden>
   <header class="who">
     <span class="avatar" class:off={!account}>{account?.email ? initial(account.email) : "?"}</span>
     <span class="id">
@@ -43,53 +46,71 @@
         {#if plan}· {t("usage.plan", { plan })}{/if}
       </span>
     </span>
+    {#if hidden}
+      <span class="left">
+        {#each meters as meter (meter.label)}
+          {@const left = meter.window ? Math.max(0, 100 - meter.window.usedPercentage) : null}
+          <b style="--c:var(--{left === null ? 'fg3' : color(left)})" title={t(meter.label)}
+            >{left === null ? "–" : `${Math.round(left)}%`}</b
+          >
+        {/each}
+      </span>
+    {/if}
+    <button
+      class="link fold"
+      title={t(hidden ? "usage.show.title" : "usage.hide.title")}
+      onclick={() => rail.toggle(USAGE_GROUP)}>{t(hidden ? "usage.show" : "usage.hide")}</button
+    >
   </header>
-  <nav class="auth">
-    {#each actions as action (action)}
-      <button
-        class="link"
-        title={t(`usage.auth.${action}.title`)}
-        onclick={() => usage.auth(action)}>{t(`usage.auth.${action}`)}</button
-      >
-    {/each}
-  </nav>
-
-  <div class="tiles">
-    {#each meters as meter (meter.label)}
-      {@const left = meter.window ? Math.max(0, 100 - meter.window.usedPercentage) : null}
-      <div class="tile" style="--c:var(--{left === null ? 'fg3' : color(left)})">
-        <span class="lab">{t(meter.label)}</span>
-        {#if meter.window && left !== null}
-          <span class="big"><b>{Math.round(left)}%</b> {t("usage.left")}</span>
-          <span class="bar"><span style="inline-size:{left}%"></span></span>
-          <span class="sub">{t("usage.resets", { when: resetLabel(meter.window.resetsAt) })}</span>
-        {:else}
-          <span class="big"><b>–</b></span>
-          <span class="sub">{t("usage.waiting")}</span>
-        {/if}
-      </div>
-    {/each}
-  </div>
-  <p class="note">{t("usage.noFable")}</p>
-
-  <details>
-    <summary>{t("usage.heavy")}</summary>
-    <p class="note">{t("usage.heavy.sub")}</p>
-    {#each heavy as term (term.id)}
-      {@const tokens = term.state?.contextTokens ?? 0}
-      <button class="heavy" onclick={() => terms.focus(term.id)}>
-        <span class="name" dir="auto"
-          >{term.goal ?? field.find(term.project)?.project.title ?? t("sessions.noGoal")}</span
+  {#if !hidden}
+    <nav class="auth">
+      {#each actions as action (action)}
+        <button
+          class="link"
+          title={t(`usage.auth.${action}.title`)}
+          onclick={() => usage.auth(action)}>{t(`usage.auth.${action}`)}</button
         >
-        <bdi class="k" dir="ltr">{Math.round(tokens / 1000)}k</bdi>
-        <span class="bar" style="--c:var(--cyan)"
-          ><span style="inline-size:{Math.min(100, (tokens / CONTEXT_FULL) * 100)}%"></span></span
-        >
-      </button>
-    {:else}
-      <p class="note">{t("usage.heavy.none")}</p>
-    {/each}
-  </details>
+      {/each}
+    </nav>
+
+    <div class="tiles">
+      {#each meters as meter (meter.label)}
+        {@const left = meter.window ? Math.max(0, 100 - meter.window.usedPercentage) : null}
+        <div class="tile" style="--c:var(--{left === null ? 'fg3' : color(left)})">
+          <span class="lab">{t(meter.label)}</span>
+          {#if meter.window && left !== null}
+            <span class="big"><b>{Math.round(left)}%</b> {t("usage.left")}</span>
+            <span class="bar"><span style="inline-size:{left}%"></span></span>
+            <span class="sub">{t("usage.resets", { when: resetLabel(meter.window.resetsAt) })}</span
+            >
+          {:else}
+            <span class="big"><b>–</b></span>
+            <span class="sub">{t("usage.waiting")}</span>
+          {/if}
+        </div>
+      {/each}
+    </div>
+    <p class="note">{t("usage.noFable")}</p>
+
+    <details>
+      <summary>{t("usage.heavy")}</summary>
+      <p class="note">{t("usage.heavy.sub")}</p>
+      {#each heavy as term (term.id)}
+        {@const tokens = term.state?.contextTokens ?? 0}
+        <button class="heavy" onclick={() => terms.focus(term.id)}>
+          <span class="name" dir="auto"
+            >{term.goal ?? field.find(term.project)?.project.title ?? t("sessions.noGoal")}</span
+          >
+          <bdi class="k" dir="ltr">{Math.round(tokens / 1000)}k</bdi>
+          <span class="bar" style="--c:var(--cyan)"
+            ><span style="inline-size:{Math.min(100, (tokens / CONTEXT_FULL) * 100)}%"></span></span
+          >
+        </button>
+      {:else}
+        <p class="note">{t("usage.heavy.none")}</p>
+      {/each}
+    </details>
+  {/if}
 </section>
 
 <style>
@@ -107,6 +128,33 @@
     align-items: center;
     gap: 10px;
     min-inline-size: 0;
+  }
+  .hidden {
+    padding-block: 8px;
+  }
+  .hidden .avatar {
+    inline-size: 26px;
+    block-size: 26px;
+    font-size: 12px;
+  }
+  .hidden .plan {
+    display: none;
+  }
+  .left {
+    display: flex;
+    gap: 8px;
+    margin-inline-start: auto;
+    font-size: 13px;
+  }
+  .left b {
+    color: var(--c);
+  }
+  .fold {
+    flex: none;
+    margin-inline-start: auto;
+  }
+  .left + .fold {
+    margin-inline-start: 0;
   }
   .avatar {
     flex: none;

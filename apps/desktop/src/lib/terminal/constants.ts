@@ -60,6 +60,8 @@ export type AuthAction = keyof typeof AUTH_COMMANDS;
 export const SHELL_READY_MS = 600;
 /** How many sessions the "heaviest" list under the limits shows. */
 export const HEAVY_MAX = 3;
+/** The rail fold key of the account and limits card, so Hide is remembered like a section. */
+export const USAGE_GROUP = "usage";
 
 /** Typed into Claude when the session sidebar's next step is to commit or to push. */
 export const COMMIT_PROMPT =

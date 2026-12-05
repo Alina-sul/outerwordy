@@ -501,6 +501,10 @@ export const en = {
   "usage.resets": "Resets {when}",
   "usage.noFable": "Fable has no separate number: Claude Code does not report one.",
   "usage.waiting": "Shows after your next reply",
+  "usage.hide": "Hide",
+  "usage.hide.title": "Fold the account and limits to one line",
+  "usage.show": "Show",
+  "usage.show.title": "Show the account, limits and what uses the most",
   "usage.heavy": "What uses the most",
   "usage.heavy.sub":
     "Memory each open session carries. Every reply sends it again, so the biggest ones use your limits fastest.",

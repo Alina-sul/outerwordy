@@ -70,6 +70,30 @@ fn start_host(term: &Term, resume: bool, prompt: Option<&str>, dirs: &[PathBuf])
     ow_pty::spawn_host(&ow, &spec).map_err(err)
 }
 
+/// Starts a Claude session as a background agent and returns the id Claude gave it, or `None`
+/// when Claude refused (a folder it has not trusted yet, an older Claude): the caller then starts
+/// the session in its terminal as before.
+fn start_background(term: &Term, resume: Option<&str>, prompt: Option<&str>, dirs: &[PathBuf]) -> Option<String> {
+    let argv = terms::background_argv(term, &ow_path().ok()?, resume, prompt, dirs);
+    let out = std::process::Command::new(&argv[0]).args(&argv[1..]).current_dir(&term.cwd).stdin(std::process::Stdio::null()).output().ok()?;
+    terms::backgrounded_id(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// Gets a session's agent running again when its terminal is reopened: a live one is only
+/// attached; an ended one is resumed in the background, under a new id Claude gives it.
+fn revive_agent(term: &mut Term) -> CmdResult<()> {
+    let Some(id) = term.agent.clone() else { return Ok(()) };
+    let agent = agents::list().into_iter().find(|a| a.id.as_deref() == Some(id.as_str()));
+    match agent {
+        Some(a) if a.state != AgentState::Ended => Ok(()),
+        Some(Agent { session_id: Some(session), .. }) => {
+            term.agent = Some(start_background(term, Some(&session), None, &[]).ok_or("Claude could not resume that session")?);
+            terms::add(&terms::registry_path(), term.clone()).map_err(err)
+        }
+        _ => Err("Claude no longer lists this session's agent".into()),
+    }
+}
+
 /// Every terminal this Mac remembers, oldest first.
 #[tauri::command]
 pub fn term_list() -> Vec<TermView> {
@@ -94,9 +118,12 @@ pub fn term_start(state: State<AppState>, project: String, kind: TermKind, promp
     if kind == TermKind::Claude {
         notes::ensure(&notes::root(), &id, goal.as_deref(), notes_from.as_deref()).map_err(err)?;
     }
-    let term = Term { id, project, kind, cwd: cwd.to_string_lossy().into_owned(), created_at: Utc::now(), move_id, goal };
+    let mut term = Term { id, project, kind, cwd: cwd.to_string_lossy().into_owned(), created_at: Utc::now(), move_id, goal, agent: None };
     // A conversation that is already open in a terminal is shown, not started twice.
     if !ow_pty::alive(&terms::sock_path(&term.id)) {
+        if kind == TermKind::Claude {
+            term.agent = start_background(&term, resuming.then_some(term.id.as_str()), prompt.as_deref(), &dirs);
+        }
         start_host(&term, resuming, prompt.as_deref(), &dirs)?;
     }
     terms::add(&terms::registry_path(), term.clone()).map_err(err)?;
@@ -149,7 +176,7 @@ pub fn agent_open(state: State<AppState>, id: String) -> CmdResult<TermView> {
     if ended && !Path::new(&agent.cwd).is_dir() {
         return Err(format!("the folder that agent worked in is gone: {}", agent.cwd));
     }
-    let term = Term { id, project: agent.project.unwrap_or_default(), kind, cwd: agent.cwd, created_at: Utc::now(), move_id: None, goal: agent.name };
+    let term = Term { id, project: agent.project.unwrap_or_default(), kind, cwd: agent.cwd, created_at: Utc::now(), move_id: None, goal: agent.name, agent: None };
     if kind == TermKind::Claude {
         notes::ensure(&notes::root(), &term.id, term.goal.as_deref(), None).map_err(err)?;
     }
@@ -189,9 +216,10 @@ pub fn agents_remove_ended(state: State<AppState>, ids: Vec<String>) {
 /// again first: Claude resumes the same conversation, a shell starts fresh.
 #[tauri::command(async)]
 pub fn term_attach(state: State<AppState>, id: String, cols: u16, rows: u16, on_event: Channel<InvokeResponseBody>) -> CmdResult<()> {
-    let term = find(&id)?;
+    let mut term = find(&id)?;
     let sock = terms::sock_path(&id);
     if !ow_pty::alive(&sock) {
+        revive_agent(&mut term)?;
         // A session from before notes existed gets its file now, so the folder Claude is given exists.
         if term.kind == TermKind::Claude {
             notes::ensure(&notes::root(), &id, term.goal.as_deref(), None).map_err(err)?;
@@ -221,6 +249,33 @@ pub fn term_attach(state: State<AppState>, id: String, cols: u16, rows: u16, on_
     });
     Ok(())
 }
+
+/// Points a pane back at its own agent after ← inside Claude took it to another one: the
+/// `claude attach` in its terminal is ended and started again. Every agent keeps running.
+#[tauri::command(async)]
+pub fn term_reattach(state: State<AppState>, id: String) -> CmdResult<()> {
+    let mut term = find(&id)?;
+    if term.agent.is_none() && term.kind != TermKind::Agent {
+        return Ok(());
+    }
+    let sock = terms::sock_path(&id);
+    if let Ok(mut conn) = Conn::attach(&sock) {
+        let _ = conn.hangup();
+    }
+    for _ in 0..REATTACH_POLLS {
+        if !ow_pty::alive(&sock) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(REATTACH_POLL_MS));
+    }
+    term_detach(state, id)?;
+    revive_agent(&mut term)?;
+    start_host(&term, true, None, &[])
+}
+
+/// How long `term_reattach` waits for the old attach to end: 40 × 50 ms.
+const REATTACH_POLLS: u32 = 40;
+const REATTACH_POLL_MS: u64 = 50;
 
 /// Types into a terminal. Works whether or not it is on screen, which is how buttons such as
 /// Compact reach a session in another project.
@@ -274,6 +329,12 @@ pub fn term_end(state: State<AppState>, id: String) -> CmdResult<()> {
 #[tauri::command]
 pub fn notes_read(id: String) -> String {
     notes::read(&notes::root(), &id)
+}
+
+/// What in a session's folder is not committed or not pushed; `None` outside a git repo.
+#[tauri::command(async)]
+pub fn term_unsaved(id: String) -> CmdResult<Option<repo::Unsaved>> {
+    Ok(repo::unsaved(Path::new(&find(&id)?.cwd)))
 }
 
 /// Saves an edit the person made to a session's notes.

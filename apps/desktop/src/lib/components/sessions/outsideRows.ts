@@ -18,6 +18,8 @@ export interface OutsideRow {
   mood: Mood;
   /** When it last did something, for the most recent first. */
   recent: number;
+  /** Whether it is the conversation on screen now (a pane went to it with ← inside Claude). */
+  on: boolean;
   /** Whether it cannot be opened here. */
   locked: boolean;
   /** The conversation it shows, hidden for good when it is deleted. */
@@ -47,6 +49,19 @@ const MOOD: Record<LiveState, Mood> = { blocked: "needs", working: "running", re
 const deleted = (id: string | null) => id !== null && field.isDismissed(`session:${id}`);
 const openHere = (id: string | null) => !!terms.byId(id) || !!terms.showing(id);
 const byRecent = (a: OutsideRow, b: OutsideRow) => b.recent - a.recent;
+
+/** Whether the pane on screen shows this conversation now. */
+function onScreen(sessionId: string | null): boolean {
+  const current = terms.byId(terms.current);
+  return !!sessionId && !!current && terms.shownSession(current) === sessionId;
+}
+
+/** Opens an agent: the pane already showing it, else a new one attached to it. */
+function openAgent(agent: Agent): Promise<unknown> {
+  const pane = agent.sessionId ? terms.showingTerm(agent.sessionId) : null;
+  if (pane) return Promise.resolve(terms.focus(pane.id));
+  return show(terms.openAgent(agent.id ?? ""));
+}
 
 /** Opens a session this window now holds, or says why it could not. */
 async function show(starting: Promise<{ id: string } | null>) {
@@ -78,11 +93,12 @@ function liveRow(agent: Agent, state: LiveState, recent: number): OutsideRow {
     line: t(locked ? "sessions.outside.running" : LINE[state]),
     mood: MOOD[state],
     recent,
-    locked,
+    on: onScreen(agent.sessionId),
+    locked: locked && !terms.showingTerm(agent.sessionId ?? ""),
     sessionId: agent.sessionId ?? agent.id ?? "",
     liveAgent: locked ? null : agent.id,
     endedAgent: null,
-    open: () => show(terms.openAgent(agent.id ?? "")),
+    open: () => openAgent(agent),
   };
 }
 
@@ -95,6 +111,7 @@ function endedRow(agent: Agent, recent: number): OutsideRow {
     line: t("sessions.done.agent", { ago: ago(new Date(recent).toISOString(), "en") }),
     mood: "resting",
     recent,
+    on: false,
     locked: !agent.id || !agent.sessionId,
     sessionId: agent.sessionId ?? agent.id ?? "",
     liveAgent: null,
@@ -111,6 +128,7 @@ function pastRow(app: ProjectView, session: Session): OutsideRow {
     line: t("sessions.outside.open", { ago: ago(session.lastAt, "en") }),
     mood: "resting",
     recent: Date.parse(session.lastAt),
+    on: false,
     locked: false,
     sessionId: session.id,
     liveAgent: null,
@@ -130,8 +148,9 @@ export function outsideRows(query: string): OutsideRows {
   const sessions = allSessions();
   const known = terms.agents.filter(
     (a) =>
-      !openHere(a.id) &&
-      !openHere(a.sessionId) &&
+      // One shown in a pane that went to it with ← keeps its own row, lit while on screen.
+      !terms.byId(a.id) &&
+      !terms.byId(a.sessionId) &&
       !terms.byId(a.term) &&
       !deleted(a.sessionId ?? a.id),
   );

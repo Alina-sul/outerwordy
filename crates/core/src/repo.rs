@@ -45,6 +45,24 @@ pub fn contract_home(p: &Path) -> String {
     }
 }
 
+/// Work in a folder that is not safe yet: files not committed, commits not pushed.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Unsaved {
+    pub changed: u32,
+    pub ahead: u32,
+    pub branch: Option<String>,
+}
+
+/// What in `dir` is not committed or not pushed; `None` when it is not a git repo.
+pub fn unsaved(dir: &Path) -> Option<Unsaved> {
+    git(dir, &["rev-parse", "--git-dir"])?;
+    let changed = git(dir, &["status", "--porcelain"]).map_or(0, |s| s.lines().count() as u32);
+    // No upstream (a branch never pushed) counts as nothing to push rather than guessing.
+    let ahead = git(dir, &["rev-list", "--count", "@{u}..HEAD"]).and_then(|s| s.parse().ok()).unwrap_or(0);
+    Some(Unsaved { changed, ahead, branch: git(dir, &["branch", "--show-current"]) })
+}
+
 fn git(dir: &Path, args: &[&str]) -> Option<String> {
     let out = Command::new("git").arg("-C").arg(dir).args(args).output().ok()?;
     if !out.status.success() {
@@ -161,5 +179,17 @@ mod tests {
         assert_eq!(info.readme.as_deref(), Some("The first real paragraph spans two lines."));
         assert_eq!(info.suggested_domain, Domain::Electronics);
         assert!(info.last_commit_at.is_none());
+    }
+
+    #[test]
+    fn counts_files_not_committed() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path();
+        assert_eq!(unsaved(p), None);
+        Command::new("git").args(["-C", &p.display().to_string(), "init", "-q"]).status().unwrap();
+        fs::write(p.join("a.txt"), "a").unwrap();
+        fs::write(p.join("b.txt"), "b").unwrap();
+        let u = unsaved(p).unwrap();
+        assert_eq!((u.changed, u.ahead), (2, 0));
     }
 }

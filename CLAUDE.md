@@ -93,6 +93,16 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
   When Claude moves a session started here into a background agent, the agent's job file still
   names the terminal (`--term`, read by `agents::term_of`); that pane then shows the agent's
   conversation and state, and the agent gets no row of its own (`terms.movedTo`).
+  New Claude sessions start as Claude's background agents (`claude --bg`, same settings; `Term.agent`)
+  and their pane only runs `claude attach`, so a row keeps its identity: after ← inside Claude took
+  the pane elsewhere, clicking the row attaches it back (`term_reattach`). A folder Claude has not
+  trusted starts the old way. Plan for the rest: `docs/DECISIONS.md` 2026-12-05.
+- **The session panel on the right** (`components/sessions/SessionSide.svelte`, logic in
+  `sessionSide.ts`) follows the selected session: one glowing pink next-step button, then what
+  we're on (Handover) and where it stands (plan steps). The step is, first match wins: Claude
+  waiting (hooks), the notes' "Next for you" line, uncommitted then unpushed work
+  (`repo::unsaved`), the first "Only a person can test" item, else Daily moves. » or « hides it,
+  and it steps aside under 1100 px.
 - **Only reading buttons under the terminal.** The terminal is the real Claude Code; anything the
   person can type there does not get a button. Compact and Fresh start are the exception because
   the app knows when they are due (`advice` in `lib/terminal/describe.ts`).

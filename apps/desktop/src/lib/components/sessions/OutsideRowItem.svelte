@@ -28,6 +28,8 @@
   <button
     class="orow"
     class:needs={row.mood === "needs"}
+    class:on={row.on}
+    aria-pressed={choosing ? undefined : row.on}
     class:chosen={choosing && bulk.has(row.key)}
     disabled={!choosing && (row.locked || opening)}
     onclick={open}
@@ -61,6 +63,10 @@
     background: var(--surface);
     box-shadow: 0 0 0 1px var(--line);
     padding-inline-end: 26px;
+  }
+  .orow.on {
+    background: var(--panel2);
+    box-shadow: 0 0 0 1.5px var(--fg);
   }
   .orow.needs {
     box-shadow: 0 0 0 1.5px var(--amber);

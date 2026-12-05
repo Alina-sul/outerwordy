@@ -60,3 +60,8 @@ export type AuthAction = keyof typeof AUTH_COMMANDS;
 export const SHELL_READY_MS = 600;
 /** How many sessions the "heaviest" list under the limits shows. */
 export const HEAVY_MAX = 3;
+
+/** Typed into Claude when the session sidebar's next step is to commit or to push. */
+export const COMMIT_PROMPT =
+  "Commit the work in this folder in small commits whose messages say why, then push.";
+export const PUSH_PROMPT = "Push the commits that are not on the remote yet.";

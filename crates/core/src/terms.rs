@@ -35,6 +35,10 @@ pub struct Term {
     /// One line saying what the session is for, taken from its first message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub goal: Option<String>,
+    /// The background agent a Claude session runs as (Claude's short id); its terminal only
+    /// attaches to it, so closing the window or the pane never stops the work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 /// The registry file, next to the config.
@@ -84,18 +88,45 @@ pub fn argv(term: &Term, ow: &Path, shell: &str, resume: bool, prompt: Option<&s
     match term.kind {
         TermKind::Shell => vec![shell.to_owned(), "-l".to_owned()],
         TermKind::Agent => vec!["claude".to_owned(), "attach".to_owned(), term.id.clone()],
-        TermKind::Claude => {
-            let notes = crate::notes::root();
-            let mut argv = vec!["claude".to_owned(), if resume { "--resume" } else { "--session-id" }.to_owned(), term.id.clone()];
-            // `--add-dir` takes several folders, so an option has to follow it, never the prompt.
-            argv.extend(["--add-dir".to_owned(), crate::notes::dir(&notes, &term.id).to_string_lossy().into_owned()]);
-            argv.extend(dirs.iter().map(|d| d.to_string_lossy().into_owned()));
-            argv.extend(["--settings".to_owned(), crate::session_state::hook_settings(ow, &term.id)]);
-            argv.extend(["--append-system-prompt".to_owned(), crate::notes::instruction(&crate::notes::path(&notes, &term.id), ow)]);
-            argv.extend(prompt.filter(|p| !p.trim().is_empty()).map(str::to_owned));
-            argv
-        }
+        TermKind::Claude => match &term.agent {
+            Some(agent) => vec!["claude".to_owned(), "attach".to_owned(), agent.clone()],
+            None => {
+                let mut argv = vec!["claude".to_owned(), if resume { "--resume" } else { "--session-id" }.to_owned(), term.id.clone()];
+                argv.extend(claude_flags(term, ow, prompt, dirs));
+                argv
+            }
+        },
     }
+}
+
+/// What every Claude session started here carries: its notes folder and the other folders it
+/// may write in, the hooks and status line that report to this app, the notes instruction and
+/// the first message.
+fn claude_flags(term: &Term, ow: &Path, prompt: Option<&str>, dirs: &[PathBuf]) -> Vec<String> {
+    let notes = crate::notes::root();
+    // `--add-dir` takes several folders, so an option has to follow it, never the prompt.
+    let mut argv = vec!["--add-dir".to_owned(), crate::notes::dir(&notes, &term.id).to_string_lossy().into_owned()];
+    argv.extend(dirs.iter().map(|d| d.to_string_lossy().into_owned()));
+    argv.extend(["--settings".to_owned(), crate::session_state::hook_settings(ow, &term.id)]);
+    argv.extend(["--append-system-prompt".to_owned(), crate::notes::instruction(&crate::notes::path(&notes, &term.id), ow)]);
+    argv.extend(prompt.filter(|p| !p.trim().is_empty()).map(str::to_owned));
+    argv
+}
+
+/// The command that starts a Claude session as a background agent (`claude --bg`); `resume`
+/// names a conversation to continue. Claude picks the agent's id and prints it.
+pub fn background_argv(term: &Term, ow: &Path, resume: Option<&str>, prompt: Option<&str>, dirs: &[PathBuf]) -> Vec<String> {
+    let mut argv = vec!["claude".to_owned(), "--bg".to_owned()];
+    argv.extend(resume.into_iter().flat_map(|id| ["--resume".to_owned(), id.to_owned()]));
+    argv.extend(claude_flags(term, ow, prompt, dirs));
+    argv
+}
+
+/// The agent id in what `claude --bg` prints: `backgrounded · 5580b9f4 (idle — …)`.
+pub fn backgrounded_id(output: &str) -> Option<String> {
+    let rest = &output[output.find("backgrounded · ")? + "backgrounded · ".len()..];
+    let id: String = rest.chars().take_while(char::is_ascii_hexdigit).collect();
+    (!id.is_empty()).then_some(id)
 }
 
 #[cfg(test)]
@@ -103,7 +134,7 @@ mod tests {
     use super::*;
 
     fn term(id: &str, kind: TermKind) -> Term {
-        Term { id: id.into(), project: "p".into(), kind, cwd: "/tmp".into(), created_at: Utc::now(), move_id: None, goal: None }
+        Term { id: id.into(), project: "p".into(), kind, cwd: "/tmp".into(), created_at: Utc::now(), move_id: None, goal: None, agent: None }
     }
 
     #[test]
@@ -133,5 +164,23 @@ mod tests {
         let several = argv(&term("id-2", TermKind::Claude), ow, "/bin/zsh", false, Some("Write them"), &[PathBuf::from("/a"), PathBuf::from("/b")]);
         assert_eq!((several[3].as_str(), several[5].as_str(), several[6].as_str(), several[7].as_str()), ("--add-dir", "/a", "/b", "--settings"));
         assert_eq!(argv(&term("0fb3", TermKind::Agent), ow, "/bin/zsh", true, None, &[]), ["claude", "attach", "0fb3"]);
+    }
+
+    #[test]
+    fn a_session_running_as_an_agent_is_attached_and_started_in_the_background() {
+        let ow = Path::new("/A/ow");
+        let mut t = term("0fb3", TermKind::Claude);
+        let bg = background_argv(&t, ow, Some("s-1"), Some("hi"), &[]);
+        assert_eq!(&bg[..5], ["claude", "--bg", "--resume", "s-1", "--add-dir"]);
+        assert_eq!(bg.last().map(String::as_str), Some("hi"));
+        t.agent = Some("5580b9f4".into());
+        assert_eq!(argv(&t, ow, "/bin/zsh", true, None, &[]), ["claude", "attach", "5580b9f4"]);
+    }
+
+    #[test]
+    fn the_agent_id_is_read_from_what_claude_prints() {
+        assert_eq!(backgrounded_id("backgrounded · 1203c4fe\n  claude agents").as_deref(), Some("1203c4fe"));
+        assert_eq!(backgrounded_id("backgrounded · 5580b9f4 (idle — send a prompt to start)").as_deref(), Some("5580b9f4"));
+        assert_eq!(backgrounded_id("Workspace not trusted. Run `claude` …"), None);
     }
 }

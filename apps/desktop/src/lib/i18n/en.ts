@@ -627,6 +627,33 @@ export const en = {
   "settings.text.xl": "extra large",
   "more.paste": "Paste a change",
   "more.jump": "Jump to an app",
+  "side.label": "This session",
+  "side.next": "Next step",
+  "side.on": "What we're on",
+  "side.stands": "Where it stands",
+  "side.noSteps": "No steps written yet.",
+  "side.foot":
+    "Follows the selected session. Read from the session notes, Claude's state and the repo.",
+  "side.panel.hide": "Hide the session panel",
+  "side.panel.show": "Show the session panel",
+  "side.need.plan": "Approve the plan",
+  "side.need.question": "Answer Claude's question",
+  "side.need.permission": "Allow or deny",
+  "side.need.notice": "Read Claude's note",
+  "side.commit": "Commit {n} files",
+  "side.push": "Push {n} commits",
+  "side.pickMove": "Pick the next move",
+  "side.from.claude": "Claude asked you",
+  "side.from.notes": "Only you can do it",
+  "side.from.untested": "Try it",
+  "side.from.repo": "Work not saved",
+  "side.from.nothing": "Nothing waiting",
+  "side.why.next": "Claude wrote this as the next thing only you can do.",
+  "side.why.untested": "Claude could not check this one. Try it, then tell Claude how it went.",
+  "side.why.commit":
+    "These changes are not committed. The button asks Claude to commit and push them.",
+  "side.why.push": "These commits are only on this Mac. The button asks Claude to push them.",
+  "side.why.nothing": "Nothing in this session waits on you. Opens Daily moves.",
 } as const;
 
 export type Key = keyof typeof en;

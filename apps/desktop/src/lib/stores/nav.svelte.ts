@@ -33,6 +33,15 @@ const same = (a: Place, b: Place): boolean =>
 
 /** Where the window is and how it got there. Knows ids only; the data lives in the field store. */
 const RAIL_KEY = "ow.sessions.railHidden";
+const SIDE_KEY = "ow.sessions.sideHidden";
+
+function saveFlag(key: string, on: boolean): void {
+  try {
+    localStorage.setItem(key, on ? "1" : "");
+  } catch {
+    // Without storage the choice lasts until the window closes.
+  }
+}
 
 /** A remembered yes/no; no when storage cannot be read. */
 function readFlag(key: string): boolean {
@@ -58,15 +67,18 @@ class NavStore {
   viewer = $state<string | null>(null);
   /** Whether the Sessions rail is tucked away, so the terminal takes the whole width. */
   railHidden = $state(readFlag(RAIL_KEY));
+  sideHidden = $state(readFlag(SIDE_KEY));
 
   /** Shows or hides the Sessions rail; remembered on this Mac. */
   toggleRail(): void {
     this.railHidden = !this.railHidden;
-    try {
-      localStorage.setItem(RAIL_KEY, this.railHidden ? "1" : "");
-    } catch {
-      // Without storage the choice lasts until the window closes.
-    }
+    saveFlag(RAIL_KEY, this.railHidden);
+  }
+
+  /** Shows or hides the selected session's panel on the right; remembered on this Mac. */
+  toggleSide(): void {
+    this.sideHidden = !this.sideHidden;
+    saveFlag(SIDE_KEY, this.sideHidden);
   }
 
   /** The place on screen. */

@@ -11,6 +11,7 @@ import type {
   StartOptions,
   Term,
   TermKind,
+  Unsaved,
   UsageView,
 } from "./types";
 
@@ -138,6 +139,10 @@ export const agentRemove = (id: string) =>
 export const agentsRemoveEnded = (ids: string[]) =>
   native ? invoke<void>("agents_remove_ended", { ids }) : Promise.resolve();
 
+/** Points a pane back at its own agent; the agents keep running. */
+export const termReattach = (id: string) =>
+  native ? invoke<void>("term_reattach", { id }) : Promise.resolve();
+
 export const termEnd = (id: string) =>
   native ? invoke<void>("term_end", { id }) : mock.termEnd(id);
 
@@ -152,6 +157,10 @@ export const playSound = (name: SoundName) =>
 /** A session's notes file as it is now. */
 export const notesRead = (id: string) =>
   native ? invoke<string>("notes_read", { id }) : mock.notesRead(id);
+
+/** What in a session's folder is not committed or not pushed; `null` outside a git repo. */
+export const termUnsaved = (id: string) =>
+  native ? invoke<Unsaved | null>("term_unsaved", { id }) : mock.termUnsaved(id);
 
 /** Saves an edit the person made to a session's notes. */
 export const notesWrite = (id: string, text: string) =>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { t, type Key } from "$lib/i18n/index.svelte";
   import { bulk } from "$lib/stores/bulk.svelte";
   import { field } from "$lib/stores/field.svelte";
@@ -20,6 +21,7 @@
   import OutsideRowItem from "./OutsideRowItem.svelte";
   import { outsideRows, removeOutside, type OutsideRow } from "./outsideRows";
   import SessionRow from "./SessionRow.svelte";
+  import SessionSide from "./SessionSide.svelte";
   import UsagePanel from "./UsagePanel.svelte";
 
   // Grouped by what each session needs from the person, most urgent first.
@@ -80,6 +82,15 @@
     if (bulk.choosing(group)) return bulk.toggle(id);
     terms.focus(id);
     tab = "claude";
+    const term = terms.byId(id);
+    if (term && terms.wandered(term)) void terms.reattach(term);
+  }
+
+  /** The next-step button points at the terminal: bring it forward with the cursor in it. */
+  async function toTerminal() {
+    tab = "claude";
+    await tick();
+    document.querySelector<HTMLElement>(".pane .xterm-helper-textarea")?.focus();
   }
 
   /** Claude's agents not open here, by section, and everything that ended. */
@@ -126,7 +137,7 @@
     </div>
   </div>
 {:else}
-  <div class="sx" class:bare={nav.railHidden}>
+  <div class="sx" class:bare={nav.railHidden} class:side={!nav.sideHidden}>
     <aside class="rail" hidden={nav.railHidden}>
       <UsagePanel />
       <input
@@ -155,9 +166,9 @@
               {:else if term}
                 <SessionRow
                   {term}
-                  view={field.find(terms.shownApp(term))}
+                  view={field.find(terms.rowApp(term))}
                   mood={group.mood}
-                  on={term.id === shown.id}
+                  on={term.id === shown.id && !terms.wandered(term)}
                   choosing={bulk.choosing(group.mood)}
                   chosen={bulk.has(term.id)}
                   onpick={() => pick(group.mood, term.id)}
@@ -178,9 +189,9 @@
             {#each asideRows as term (term.id)}
               <SessionRow
                 {term}
-                view={field.find(terms.shownApp(term))}
+                view={field.find(terms.rowApp(term))}
                 mood="needs"
-                on={term.id === shown.id}
+                on={term.id === shown.id && !terms.wandered(term)}
                 choosing={false}
                 chosen={false}
                 onpick={() => pick("aside", term.id)}
@@ -213,6 +224,13 @@
           <b dir="auto">{terms.shownGoal(shown) ?? t("sessions.noGoal")}</b>
         </div>
         <MemoryMeter term={shown} />
+        <button
+          class="btn quiet sm railbtn"
+          title={t(nav.sideHidden ? "side.panel.show" : "side.panel.hide")}
+          aria-label={t(nav.sideHidden ? "side.panel.show" : "side.panel.hide")}
+          aria-expanded={!nav.sideHidden}
+          onclick={() => nav.toggleSide()}>{nav.sideHidden ? "«" : "»"}</button
+        >
       </div>
       {#if advised}
         <p class="tip">
@@ -261,6 +279,9 @@
         </div>
       {/if}
     </section>
+    {#if !nav.sideHidden}
+      {#key shown.id}<SessionSide term={shown} onterminal={toTerminal} />{/key}
+    {/if}
   </div>
 {/if}
 
@@ -273,6 +294,12 @@
   }
   .sx.bare {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .sx.side {
+    grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) minmax(240px, 320px);
+  }
+  .sx.bare.side {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
   }
   /* The rail's own display rule would otherwise beat the hidden attribute. */
   .rail[hidden] {
@@ -403,7 +430,21 @@
     color: var(--fg2);
     max-inline-size: 46ch;
   }
+  /* Too narrow for three columns: the terminal keeps the room and the panel steps aside. */
+  @media (max-width: 1100px) {
+    .sx.side {
+      grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+    }
+    .sx.bare.side {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sx > :global(.side) {
+      display: none;
+    }
+  }
   @media (max-width: 760px) {
+    .sx.side,
+    .sx.bare.side,
     .sx {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr);

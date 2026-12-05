@@ -45,9 +45,9 @@
     <Monster {view} {mood} px={4} />
     <span class="tx">
       <span class="mono app"
-        ><bdi>{view?.project.title ?? (terms.shownApp(term) || t("sessions.noApp"))}</bdi></span
+        ><bdi>{view?.project.title ?? (terms.rowApp(term) || t("sessions.noApp"))}</bdi></span
       >
-      <b dir="auto">{terms.shownGoal(term) ?? t("sessions.noGoal")}</b>
+      <b dir="auto">{terms.rowGoal(term) ?? t("sessions.noGoal")}</b>
       <span class="line" dir="auto">{line}</span>
     </span>
     {#if advice(term)}
@@ -62,7 +62,9 @@
     {#if move}
       <button class="move" onclick={move.run}>{t(move.label)}</button>
     {/if}
-    <DeleteSession ondelete={() => terms.remove(term.id, term.kind === "agent" ? term.id : null)} />
+    <DeleteSession
+      ondelete={() => terms.remove(term.id, term.agent ?? (term.kind === "agent" ? term.id : null))}
+    />
   {/if}
 </div>
 

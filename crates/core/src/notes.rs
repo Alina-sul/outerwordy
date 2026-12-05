@@ -14,6 +14,7 @@ pub const GOAL_MAX: usize = 90;
 const FILE: &str = "NOTES.md";
 const GOAL_HEADING: &str = "## Goal";
 const UNSET: &str = "(not set yet)";
+const NEXT_HEADING: &str = "## Next for you";
 
 /// The folder that holds every session's notes folder.
 pub fn root() -> PathBuf {
@@ -37,7 +38,7 @@ pub fn goal_line(request: &str) -> Option<String> {
 
 /// The empty shape every session starts from.
 pub fn template(goal: Option<&str>) -> String {
-    format!("# Session notes\n\n{GOAL_HEADING}\n{}\n\n## Done when\n\n## Plan\n\n## Decisions\n\n## Only a person can test\n\n## Handover\n", goal.unwrap_or(UNSET))
+    format!("# Session notes\n\n{GOAL_HEADING}\n{}\n\n## Done when\n\n## Plan\n\n## Decisions\n\n## Only a person can test\n\n## Handover\n\n{NEXT_HEADING}\n", goal.unwrap_or(UNSET))
 }
 
 /// The goal written in a notes text, when one has been set.
@@ -45,6 +46,13 @@ pub fn goal_of(text: &str) -> Option<String> {
     let mut lines = text.lines().skip_while(|l| l.trim() != GOAL_HEADING).skip(1);
     let line = lines.find(|l| !l.trim().is_empty())?.trim();
     (!line.starts_with('#') && line != UNSET).then(|| line.chars().take(GOAL_MAX).collect())
+}
+
+/// The one next step Claude wrote for the person, when there is one.
+pub fn next_of(text: &str) -> Option<String> {
+    let mut lines = text.lines().skip_while(|l| l.trim() != NEXT_HEADING).skip(1);
+    let line = lines.find(|l| !l.trim().is_empty())?.trim();
+    (!line.starts_with('#')).then(|| line.trim_start_matches(['-', '*', ' ']).to_owned())
 }
 
 /// Makes sure a session has a notes file. A new one starts from another session's notes when
@@ -83,6 +91,7 @@ pub fn instruction(file: &Path, ow: &Path) -> String {
          - Before your first action, read it. If Goal, Done when or Plan are empty, fill them from the request: a one-line goal, the checks that mean the work is finished, and short steps as `- [ ]` items.\n\
          - After each step, update it: tick finished steps, write every decision the person makes under Decisions with its reason, and list under \"Only a person can test\" what you could not verify yourself (a device, a sound, the installed app).\n\
          - Keep Handover current in at most five lines: where things stand and what comes next.\n\
+         - Keep \"Next for you\" to one line: the single next thing only the person can do (answer, approve, try something, run a command), or empty when nothing waits on them. The app shows it as a button.\n\
          - Keep the file under 60 lines and never ask the person to edit it.\n\
          - A finding or problem you leave unfixed: before you finish, file each as an action item in this app with `'{}' move add . \"<one line>\"`, so it stays visible after this conversation closes.\n\
          - End your final message in short plain sentences: what was done, whether it is installed and running, and what the person should try.",
@@ -107,6 +116,12 @@ mod tests {
         assert_eq!(goal_of(&template(None)), None);
         assert_eq!(goal_of(&template(Some("Rename a patch"))).as_deref(), Some("Rename a patch"));
         assert_eq!(goal_of("no headings here"), None);
+    }
+
+    #[test]
+    fn the_next_step_reads_back_once_claude_writes_one() {
+        assert_eq!(next_of(&template(None)), None);
+        assert_eq!(next_of(&format!("{}- Try the fix\n", template(None))).as_deref(), Some("Try the fix"));
     }
 
     #[test]

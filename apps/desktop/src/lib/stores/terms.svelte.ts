@@ -26,6 +26,8 @@ class TermStore {
   private turnEnded = $state<Record<string, boolean>>({});
   /** The agent a pane was switched to inside Claude's agents view (`agentKey`), by term id. */
   private agentShown = $state<Record<string, string>>({});
+  /** Bumped when a pane is pointed back at its own agent, so its terminal reconnects. */
+  reattached = $state<Record<string, number>>({});
   /** Sessions whose finished turn the person has not looked at yet. */
   private unseen = $state<Record<string, boolean>>({});
   /** The session the Sessions screen shows, when one was picked. */
@@ -104,6 +106,42 @@ class TermStore {
     return this.agentShown[term.id] ?? own;
   }
 
+  /** The agent a pane belongs to: the one it was opened on, started as, or moved into. */
+  private ownAgent(term: Term): string | null {
+    if (term.kind === "agent") return term.id;
+    return term.agent ?? this.movedTo(term)?.id ?? null;
+  }
+
+  /** Whether ← inside Claude took this pane to an agent other than its own. */
+  wandered(term: Term): boolean {
+    const shown = this.agentShown[term.id];
+    return shown !== undefined && shown !== this.ownAgent(term);
+  }
+
+  /** The pane showing a conversation now, when one does. */
+  showingTerm(sessionId: string): Term | null {
+    return this.list.find((t) => this.shownSession(t) === sessionId) ?? null;
+  }
+
+  /** Points a pane that wandered off back at its own agent. */
+  async reattach(term: Term): Promise<void> {
+    await this.attempt(() => api.termReattach(term.id));
+    this.agentShown = Object.fromEntries(
+      Object.entries(this.agentShown).filter(([id]) => id !== term.id),
+    );
+    this.reattached[term.id] = (this.reattached[term.id] ?? 0) + 1;
+  }
+
+  /** The app a session's own rail row names: never the agent its pane wandered to. */
+  rowApp(term: Term): string {
+    return this.wandered(term) ? term.project : this.shownApp(term);
+  }
+
+  /** What a session's own rail row says it is for. */
+  rowGoal(term: Term): string | null {
+    return this.wandered(term) ? (term.goal ?? null) : this.shownGoal(term);
+  }
+
   private agentBy(key: string): Agent | null {
     return this.agents.find((a) => a.id === key || a.sessionId === key) ?? null;
   }
@@ -160,7 +198,8 @@ class TermStore {
    * `null` while it shows its own conversation.
    */
   switchedTo(term: Term): { project: string; title: string | null } | null {
-    if (term.kind === "agent" && this.shownAgent(term) === term.id) return null;
+    const shown = this.shownAgent(term);
+    if (shown !== null && shown === this.ownAgent(term)) return null;
     const id = this.shownSession(term);
     if (id === term.id) return null;
     const agent = this.agents.find((a) => a.sessionId === id);

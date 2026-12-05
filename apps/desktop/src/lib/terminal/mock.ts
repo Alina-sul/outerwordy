@@ -2,7 +2,7 @@
 // session tabs, states and the Tell Claude card. It echoes typing; nothing runs.
 
 import type { TermHandlers } from "./api";
-import type { AskMode, AskReply, DigestKind, StartOptions, Term, TermKind } from "./types";
+import type { AskMode, AskReply, DigestKind, StartOptions, Term, TermKind, Unsaved } from "./types";
 
 const encoder = new TextEncoder();
 const attached = new Map<string, TermHandlers>();
@@ -176,9 +176,18 @@ Make used_for optional for simple items
 
 ## Handover
 Model changed, tests pass. The migration waits for the plan to be approved.
+
+## Next for you
+Approve the migration plan
 `;
 
 export const notesRead = async (id: string): Promise<string> => notes.get(id) ?? MOCK_NOTES;
+
+export const termUnsaved = async (_id: string): Promise<Unsaved | null> => ({
+  changed: 3,
+  ahead: 0,
+  branch: "main",
+});
 
 export async function notesWrite(id: string, text: string): Promise<void> {
   notes.set(id, text);

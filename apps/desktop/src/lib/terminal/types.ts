@@ -31,6 +31,13 @@ export interface Need {
   text: string;
 }
 
+/** Work in a session's folder that is not safe yet (`repo::Unsaved`). */
+export interface Unsaved {
+  changed: number;
+  ahead: number;
+  branch: string | null;
+}
+
 export interface Todo {
   text: string;
   done: boolean;
@@ -64,6 +71,8 @@ export interface Term {
   moveId?: string;
   /** One line saying what the session is for, taken from its first message. */
   goal?: string;
+  /** The background agent a Claude session runs as; its pane only attaches to it. */
+  agent?: string;
   /** Whether its program is still running. */
   alive: boolean;
   state: SessionState | null;

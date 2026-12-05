@@ -19,6 +19,15 @@
   /** Bumped to mount a fresh terminal, which starts the session's program again. */
   let round = $state(0);
 
+  // Pointed back at its own agent: the old attach ended on purpose, so reconnect without a cover.
+  const seen: Record<string, number> = {};
+  $effect(() => {
+    const now = terms.reattached[term.id] ?? 0;
+    if ((seen[term.id] ??= now) === now) return;
+    seen[term.id] = now;
+    again();
+  });
+
   function again() {
     stopped = null;
     round += 1;

@@ -1,6 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
-import { claudeMdAllPrompt, habitsPrompt, promptFor } from "$lib/coach/prompts";
+import {
+  analysisPrompt,
+  claudeMdAllPrompt,
+  habitsPrompt,
+  promptFor,
+  type Ledger,
+} from "$lib/coach/prompts";
 import type { Finding } from "$lib/coach/types";
+import { i18n } from "$lib/i18n/index.svelte";
 import { field } from "./field.svelte";
 import { nav } from "./nav.svelte";
 import { terms } from "./terms.svelte";
@@ -10,6 +17,7 @@ const native = "__TAURI_INTERNALS__" in window;
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 const STORAGE_KEY = "ow.coach.snoozed";
 const STARTED_KEY = "ow.coach.started";
+const ANALYSIS_KEY = "ow.coach.analysis";
 /** The shared config repo, where a rule or a skill for every project is written. */
 const SHARED_CONFIG_ID = /claude-infra/;
 
@@ -50,6 +58,20 @@ function loadSnoozed(): Record<string, number> {
 export interface Started {
   term: string;
   at: number;
+}
+
+const isStarted = (value: unknown): value is Started =>
+  !!value &&
+  typeof (value as Partial<Started>).term === "string" &&
+  typeof (value as Partial<Started>).at === "number";
+
+function loadAnalysis(): Started | null {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(ANALYSIS_KEY) ?? "null");
+    return isStarted(saved) ? saved : null;
+  } catch {
+    return null;
+  }
 }
 
 function loadStarted(): Record<string, Started> {
@@ -94,6 +116,8 @@ class CoachStore {
    * scan stops finding them, so a session closed before the fix landed is not lost.
    */
   private started = $state<Record<string, Started>>(loadStarted());
+  /** The latest "Analyze with Claude" session, while its terminal may still be open. */
+  analysis = $state<Started | null>(loadAnalysis());
 
   /** Scans again. Cheap: it reads the prompt history and looks for a file per project. */
   async load(): Promise<void> {
@@ -113,6 +137,46 @@ class CoachStore {
     if (kept.length === Object.keys(this.started).length) return;
     this.started = Object.fromEntries(kept);
     save(STARTED_KEY, this.started);
+  }
+
+  /** Scans again and says how many suggestions are on offer, for the person who asked. */
+  async rescan(): Promise<void> {
+    await this.load();
+    if (!this.error) field.say(i18n.t("coach.rescanned", { n: this.open.length }));
+  }
+
+  /** Every suggestion the scan reports and where it stands: what the analysis session starts from. */
+  get ledger(): Ledger[] {
+    const now = Date.now();
+    return this.findings.map((finding) => {
+      const started = this.started[finding.id];
+      const standing = field.isDismissed(finding.id)
+        ? "never"
+        : started
+          ? terms.byId(started.term)
+            ? "in progress"
+            : "session closed before it landed"
+          : (this.snoozed[finding.id] ?? 0) >= now
+            ? "snoozed"
+            : "offered";
+      return { finding, standing };
+    });
+  }
+
+  /**
+   * "Analyze with Claude": a session that reads the rules and recent prompts, checks what the
+   * Coach suggested against what landed, and reports what to improve next. It runs where the
+   * habits do (the shared config) and comes to the screen. Returns false when it could not start.
+   */
+  async analyze(): Promise<boolean> {
+    const host = this.hostOf(null);
+    const term =
+      host && (await terms.start(host, "claude", { prompt: analysisPrompt(this.ledger) }));
+    if (!term) return false;
+    this.analysis = { term: term.id, at: Date.now() };
+    save(ANALYSIS_KEY, this.analysis);
+    this.show(term.id);
+    return true;
   }
 
   /** The suggestions on offer right now. */
@@ -153,9 +217,9 @@ class CoachStore {
     return field.dismiss(id);
   }
 
-  /** The project a finding's session runs in: its own, or the shared config for a habit. */
-  private hostOf(finding: Finding): string | null {
-    if (finding.project) return finding.project;
+  /** Where a session about `project` runs: in it, or in the shared config when it spans every app. */
+  private hostOf(project: string | null): string | null {
+    if (project) return project;
     const withFolder = field.projects.filter((p) => p.project.localPath);
     const shared = withFolder.find((p) => SHARED_CONFIG_ID.test(p.project.id));
     return (shared ?? withFolder[0])?.project.id ?? null;
@@ -215,7 +279,7 @@ class CoachStore {
     also?: string[],
   ): Promise<string | null> {
     const [lead] = findings;
-    const host = lead && this.hostOf(lead);
+    const host = lead && this.hostOf(lead.project);
     if (!host) return null;
     const term = await terms.start(host, "claude", { prompt, also });
     if (!term) return null;

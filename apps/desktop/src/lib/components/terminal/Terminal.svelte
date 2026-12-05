@@ -5,6 +5,8 @@
   import "@xterm/xterm/css/xterm.css";
   import * as api from "$lib/terminal/api";
   import { clipboardKeys, dropFiles, openLinks, pasteImages } from "$lib/terminal/inputs";
+  import { t } from "$lib/i18n/index.svelte";
+  import { field } from "$lib/stores/field.svelte";
   import {
     TERMINAL_BACKGROUND,
     TERMINAL_FONT,
@@ -28,6 +30,18 @@
   let { id, onexit, onerror, onscreen }: Props = $props();
   let host: HTMLDivElement;
 
+  /** ⌘A: Claude's latest answer onto the clipboard, from the transcript rather than the screen. */
+  async function copyAnswer() {
+    try {
+      const answer = await api.lastAnswer(id);
+      if (!answer) return field.say(t("term.answer.none"));
+      await api.clipboardWrite(answer);
+      field.say(t("term.answer.copied", { n: answer.length }));
+    } catch (e) {
+      field.say(String(e));
+    }
+  }
+
   onMount(() => {
     const term = new Terminal({
       fontFamily: TERMINAL_FONT,
@@ -41,7 +55,7 @@
     const fit = new FitAddon();
     term.loadAddon(fit);
     openLinks(term);
-    clipboardKeys(term);
+    clipboardKeys(term, () => void copyAnswer());
     term.open(host);
     const stopPaste = pasteImages(host, term);
     const stopDrop = dropFiles(term);

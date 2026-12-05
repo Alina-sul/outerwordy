@@ -49,6 +49,22 @@
     starting = null;
   }
 
+  /** Whether the latest analysis session is still open, so it can be shown instead of restarted. */
+  const analysisLive = $derived(coach.analysis !== null && !!terms.byId(coach.analysis.term));
+  let scanning = $state(false);
+
+  async function analyze() {
+    starting = ALL;
+    if (!(await coach.analyze())) field.say(terms.error ?? t("coach.failed"));
+    starting = null;
+  }
+
+  async function rescan() {
+    scanning = true;
+    await coach.rescan();
+    scanning = false;
+  }
+
   // Opening the screen looks again: a rule added a minute ago should already be gone from it.
   onMount(() => void coach.load());
 </script>
@@ -57,11 +73,26 @@
   <div class="head">
     <h2><b>▶</b> {t("nav.coach")}</h2>
     <p>{t("coach.sub")}</p>
-    {#if coach.open.length > 1}
-      <button class="btn fin all" disabled={starting !== null} onclick={createAll}
-        >{t("coach.all", { n: coach.open.length })}</button
+    <div class="row tools">
+      {#if coach.open.length > 1}
+        <button class="btn fin" disabled={starting !== null} onclick={createAll}
+          >{t("coach.all", { n: coach.open.length })}</button
+        >
+      {/if}
+      <button
+        class="btn ghost"
+        title={t("coach.analyze.tip")}
+        disabled={starting !== null}
+        onclick={analyze}>{t("coach.analyze")}</button
       >
-    {/if}
+      {#if analysisLive && coach.analysis}
+        {@const { term } = coach.analysis}
+        <button class="btn quiet sm" onclick={() => coach.openSession(term)}
+          >{t("coach.analyze.open")}</button
+        >
+      {/if}
+      <button class="btn quiet sm" disabled={scanning} onclick={rescan}>{t("coach.rescan")}</button>
+    </div>
   </div>
   {#if coach.error}<p class="mono" dir="auto">{coach.error}</p>{/if}
   {#if coach.inProgress.length}
@@ -191,7 +222,9 @@
     display: grid;
     min-inline-size: 0;
   }
-  .all {
+  .tools {
+    flex-wrap: wrap;
+    gap: 8px;
     margin-block-start: 10px;
   }
   .page {

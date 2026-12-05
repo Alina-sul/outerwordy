@@ -77,6 +77,41 @@ pub fn last_exchange(tail: &str) -> Option<Exchange> {
     (!said.trim().is_empty()).then(|| Exchange { asked, said: last_chars(&said, SAID_MAX) })
 }
 
+/// Claude's latest answer, as ⌘A copies it: the last stretch of text it wrote with no tool call
+/// or prompt in between, so progress notes before a tool call are left out. A new prompt not
+/// answered yet leaves the previous answer as the latest.
+pub fn last_answer(tail: &str) -> Option<String> {
+    let mut stretch: Vec<String> = Vec::new();
+    let mut last: Option<String> = None;
+    let mut close = |stretch: &mut Vec<String>| {
+        let text = stretch.join("\n\n");
+        if !text.trim().is_empty() {
+            last = Some(text);
+        }
+        stretch.clear();
+    };
+    for entry in tail.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok()) {
+        if entry["isSidechain"] == true {
+            continue;
+        }
+        match entry["type"].as_str() {
+            Some("user") if prompt_of(&entry).is_some() => close(&mut stretch),
+            Some("assistant") => {
+                for block in entry["message"]["content"].as_array().map(Vec::as_slice).unwrap_or_default() {
+                    match block["type"].as_str() {
+                        Some("text") => stretch.extend(block["text"].as_str().map(str::to_owned)),
+                        Some("tool_use") => close(&mut stretch),
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    close(&mut stretch);
+    last
+}
+
 /// The whole prompt for one digest run.
 pub fn build_prompt(kind: DigestKind, exchange: &Exchange, lang: &str) -> String {
     let lang = language(lang);
@@ -140,6 +175,31 @@ mod tests {
         assert_eq!(exchange.asked.as_deref(), Some("fix the swing knob"));
         assert_eq!(exchange.said, "Looking at it.\n\nFixed. Tests pass.");
         assert_eq!(last_exchange(&line(json!({"type":"user","message":{"content":"hi"}}))), None, "nothing said yet");
+    }
+
+    fn says(text: &str) -> String {
+        line(json!({"type":"assistant","message":{"content":[{"type":"text","text":text}]}}))
+    }
+
+    #[test]
+    fn the_last_answer_is_the_text_after_the_last_tool_call() {
+        let tail = [
+            line(json!({"type":"user","message":{"content":"fix the swing knob"}})),
+            assistant("Looking at it."),
+            line(json!({"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}})),
+            says("Fixed the knob."),
+            line(json!({"type":"assistant","isSidechain":true,"message":{"content":[{"type":"text","text":"subagent chatter"}]}})),
+            says("Tests pass."),
+        ]
+        .concat();
+        assert_eq!(last_answer(&tail).as_deref(), Some("Fixed the knob.\n\nTests pass."));
+    }
+
+    #[test]
+    fn an_unanswered_prompt_leaves_the_previous_answer() {
+        let waiting = [says("The old answer."), line(json!({"type":"user","message":{"content":"next please"}}))].concat();
+        assert_eq!(last_answer(&waiting).as_deref(), Some("The old answer."));
+        assert_eq!(last_answer(&line(json!({"type":"user","message":{"content":"hi"}}))), None, "nothing said yet");
     }
 
     #[test]

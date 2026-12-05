@@ -1,5 +1,6 @@
 //! Headless Claude runs for the window. Tell Claude: one question or idea in, one answer or
-//! proposed change out. Digest: a session's latest message, retold short.
+//! proposed change out. Digest: a session's latest message, retold short. Last answer: that
+//! message word for word, for the clipboard.
 
 use std::path::Path;
 
@@ -32,6 +33,14 @@ pub struct AskReply {
 pub fn digest(state: State<AppState>, id: String, kind: DigestKind) -> CmdResult<String> {
     let transcript = session_state::load(&session_state::dir(), &id).and_then(|s| s.transcript).ok_or("this session has not said anything yet")?;
     digest::run(Path::new(&transcript), kind, &config(&state).lang).map_err(err)
+}
+
+/// The latest answer of the Claude session in terminal `id`, word for word, for ⌘A to copy.
+/// None when the session has not answered yet.
+#[tauri::command(async)]
+pub fn last_answer(id: String) -> Option<String> {
+    let transcript = session_state::load(&session_state::dir(), &id)?.transcript?;
+    session_state::transcript_tail(Path::new(&transcript)).as_deref().and_then(digest::last_answer)
 }
 
 /// Runs Claude once in the project's folder. Nothing is written: a proposal comes back as an

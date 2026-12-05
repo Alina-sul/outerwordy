@@ -114,6 +114,10 @@ export const imageSave = (bytes: Uint8Array, ext: string) =>
 export const clipboardWrite = (text: string) =>
   native ? invoke<void>("clipboard_write", { text }) : navigator.clipboard.writeText(text);
 
+/** Claude's latest answer in terminal `id`, word for word; null before it has answered. */
+export const lastAnswer = (id: string) =>
+  native ? invoke<string | null>("last_answer", { id }) : mock.lastAnswer();
+
 /** Reads the clipboard for ⌘V: text, or an image saved where Claude can read it. Native only. */
 export const clipboardRead = () => invoke<Clip>("clipboard_read");
 

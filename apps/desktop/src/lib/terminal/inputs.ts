@@ -54,16 +54,19 @@ async function pasteClipboard(term: Terminal): Promise<void> {
  * ⌘C and ⌘V in the terminal. The webview's own Copy finds nothing in xterm's drawn selection and
  * its Paste does not reliably reach the terminal, so in the app both go through the Mac's
  * clipboard directly. Claude Code's copy, sent as OSC 52, reaches the clipboard too, and
- * Option-drag selects even while Claude is listening to the mouse.
+ * Option-drag selects even while Claude is listening to the mouse. ⌘A copies Claude's latest
+ * answer instead of selecting the screen, which in a Claude session is mostly scrollback.
  * @param term the terminal to copy from and paste into
+ * @param copyAnswer what ⌘A does
  */
-export function clipboardKeys(term: Terminal): void {
+export function clipboardKeys(term: Terminal, copyAnswer: () => void): void {
   term.options.macOptionClickForcesSelection = true;
   term.attachCustomKeyEventHandler((e) => {
     if (e.type !== "keydown" || !e.metaKey || e.altKey || e.ctrlKey) return true;
     const key = e.key.toLowerCase();
     if (key === "c" && term.hasSelection()) void clipboardWrite(term.getSelection());
     else if (key === "v" && native) void pasteClipboard(term);
+    else if (key === "a") copyAnswer();
     else return true;
     e.preventDefault();
     return false;

@@ -5,6 +5,7 @@ import type { Term } from "$lib/terminal/types";
 import type { Finding, HabitId } from "./types";
 
 /** How a session finds the shared config repo and what it must not do there. */
+const SHARED_CONFIG_LOOKUP = `the shared Claude config repo is the clone of the "alina-infra" marketplace listed in ~/.claude/plugins/known_marketplaces.json`;
 const SHARED_CONFIG = `Find the shared Claude config repo: read ~/.claude/plugins/known_marketplaces.json, take the "alina-infra" marketplace and use that clone. Its global/CLAUDE.md is what ~/.claude/CLAUDE.md links to. Work on a new branch in that clone, commit, push the branch and open a pull request. Do not merge it, and do not edit ~/.claude/CLAUDE.md directly. If you cannot find the clone, say so in one sentence and stop.`;
 
 /** The rule each habit becomes, as it should read in the shared CLAUDE.md. */
@@ -120,3 +121,40 @@ export function promptFor(finding: Finding, open: Term[]): string {
     );
   return habitsPrompt([finding]);
 }
+
+/** Where a suggestion stands, as the analysis session is told it. */
+export type Standing =
+  "offered" | "in progress" | "session closed before it landed" | "snoozed" | "never";
+
+/** One line of what the Coach has suggested so far, for the analysis session. */
+export interface Ledger {
+  finding: Finding;
+  standing: Standing;
+}
+
+const ledgerLine = ({ finding, standing }: Ledger): string =>
+  `- [${standing}] ${finding.kind} ${finding.id}${finding.project ? ` (app ${finding.project})` : ""}${finding.sessions ? `, ${finding.sessions} sessions` : ""}`;
+
+/**
+ * "Analyze with Claude": one read-only session that goes past the Coach's phrase counts. It
+ * checks whether each suggestion landed, finds habits the scan does not know, and ranks what to
+ * do next. It changes nothing until the owner picks.
+ */
+export const analysisPrompt = (ledger: Ledger[]): string =>
+  `Review how I work with Claude Code and what the Outerwordy Coach has suggested, then tell me what to improve next. This is a report: change no files and open no pull request until I pick what to do.
+
+The Coach counts phrases in ~/.claude/history.jsonl and looks for CLAUDE.md files. What it has suggested so far:
+${ledger.length ? ledger.map(ledgerLine).join("\n") : "- nothing right now"}
+
+Read:
+1. ~/.claude/CLAUDE.md, the shared rules. A <!-- outerwordy:<id> --> marker means a habit landed there.
+2. The latest 400 lines of ~/.claude/history.jsonl (one JSON object per line: what I typed, the project, the time).
+3. For every suggestion that is not landed: whether its marker or CLAUDE.md exists, and whether a pull request for it is waiting (${SHARED_CONFIG_LOOKUP}, then gh pr list there).
+
+Report in short plain lines under these headings:
+- Suggested, not done yet: each suggestion, whether it landed, is stuck (and on what) or never started, and the one action that finishes it.
+- Worth improving next: instructions I keep retyping, corrections and frustrations in my prompts that no rule, skill, agent or CLAUDE.md covers yet. For each: how often, one or two of my own words as evidence, and what to add.
+- Rules I keep repeating anyway: rules already in place that I still type, and why they may not be working.
+- Top 3: the three most valuable next steps, first one first.
+
+End by asking which of them I want you to carry out.`;

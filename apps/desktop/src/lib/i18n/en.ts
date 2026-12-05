@@ -346,6 +346,8 @@ export const en = {
   "digest.title.explain": "Claude's last message, in plain words",
   "digest.working": "Reading Claude's last message…",
   "digest.close": "Close",
+  "term.answer.copied": "Copied Claude's latest answer ({n} characters)",
+  "term.answer.none": "Claude has not answered in this session yet",
   "term.context": "memory",
   "term.compact": "Compact",
   "term.new.claude": "New Claude session",
@@ -562,6 +564,12 @@ export const en = {
   "coach.evidence.sub": "{n} sessions carried this. The latest:",
   "coach.told": "What Claude will be told",
   "coach.failed": "Could not start the session.",
+  "coach.analyze": "Analyze with Claude",
+  "coach.analyze.tip":
+    "A Claude session reads your rules and recent prompts, checks which suggestions never landed and lists what to improve next. It changes nothing until you pick.",
+  "coach.analyze.open": "Open the analysis",
+  "coach.rescan": "Scan again",
+  "coach.rescanned": "Scanned: {n} suggestions on offer",
   "coach.going": "In progress",
   "coach.going.sub":
     "Handed to Claude, not landed yet. Each stays here until the change is in place, even if its session was closed.",

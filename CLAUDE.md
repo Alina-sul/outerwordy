@@ -47,7 +47,8 @@ docs/            PLAN.md (next version), DECISIONS.md, CONTRACT.md, FIRST-RUN.md
 
 Sessions is home: a rail of sessions grouped by what each needs (creature = the app, its mood =
 the session's state), the real Claude terminal, a Notes tab, Compact and Fresh start beside the
-memory meter, and three reading buttons under the terminal. The rail opens with the signed-in
+memory meter, and three reading buttons under the terminal. ⌘A in the terminal copies Claude's
+latest answer word for word, read from the transcript (`digest::last_answer`). The rail opens with the signed-in
 account, the plan's 5-hour and weekly limits and "what uses the most" (open sessions by memory);
 each rail section has Select for deleting several sessions at once, folds from its header
 (remembered) and draws 8 rows at a time with "Show N more" (`stores/rail.svelte.ts`); a row in Needs you can go to a collapsed "Not today" under it (no alerts until tomorrow or until it works again, `stores/notToday.svelte.ts`), and a search box filters them all (older ended conversations too while it holds text). « or ⌘\ hides the rail. The top bar holds Sessions, Daily
@@ -101,7 +102,9 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
   rules, which is how the Coach knows not to offer it again. The text a suggestion sends to
   Claude is in `apps/desktop/src/lib/coach/prompts.ts`. An accepted suggestion sits under "In
   progress" until the scan stops reporting it, so a session closed before the fix landed is not
-  lost (`ow.coach.started` in local storage).
+  lost (`ow.coach.started` in local storage). "Analyze with Claude" is the one way past the
+  counts: a read-only session in the shared config, told every suggestion and where it stands
+  (`analysisPrompt`), reports what never landed and what to improve next; "Scan again" rescans.
 - **Leftover findings become moves.** The session instruction (`notes.rs`) tells Claude to file
   each finding it leaves unfixed with `ow move add . "<line>"`; `.` is the app whose folder
   holds the working folder. A session outside the app (Warp) can be told the same.

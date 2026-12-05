@@ -3,6 +3,7 @@
   import { Terminal } from "@xterm/xterm";
   import { FitAddon } from "@xterm/addon-fit";
   import "@xterm/xterm/css/xterm.css";
+  import { terms } from "$lib/stores/terms.svelte";
   import * as api from "$lib/terminal/api";
   import { clipboardKeys, dropFiles, openLinks, pasteImages } from "$lib/terminal/inputs";
   import { t } from "$lib/i18n/index.svelte";
@@ -33,7 +34,8 @@
   /** ⌘A: Claude's latest answer onto the clipboard, from the transcript rather than the screen. */
   async function copyAnswer() {
     try {
-      const answer = await api.lastAnswer(id);
+      const term = terms.byId(id);
+      const answer = await api.lastAnswer(id, term ? terms.shownSession(term) : null);
       if (!answer) return field.say(t("term.answer.none"));
       await api.clipboardWrite(answer);
       field.say(t("term.answer.copied", { n: answer.length }));

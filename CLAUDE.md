@@ -85,6 +85,10 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
   `~/.claude/projects`. A background agent opens in the pane through `claude attach <id>` (term
   kind `agent`: no notes, no memory buttons, and closing it leaves the agent running); an ended
   conversation is resumed. One sitting in another terminal is shown but cannot be opened twice.
+  The list is read with `--all`: finished agents (state `ended`) and ended conversations past the
+  recent eight go to "Completed" (folded at first), resumed in their own folder when opened and
+  deleted in bulk (`claude rm`, one config write). ⌘A and Summarize find a transcript the hooks
+  never reported by its conversation id (`transcript_for` in `commands/ask.rs`).
 - **Only reading buttons under the terminal.** The terminal is the real Claude Code; anything the
   person can type there does not get a button. Compact and Fresh start are the exception because
   the app knows when they are due (`advice` in `lib/terminal/describe.ts`).

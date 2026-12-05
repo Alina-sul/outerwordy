@@ -13,7 +13,8 @@ export interface Agent {
   name: string | null;
   cwd: string;
   kind: "background" | "interactive";
-  state: "working" | "blocked" | "resting";
+  /** `ended`: finished, stopped or failed, with nothing left running. */
+  state: "working" | "blocked" | "resting" | "ended";
   /** When Claude started it, in ms since 1970. */
   startedAt: number | null;
   /** The app whose folder it works in, when it is one of the apps here. */

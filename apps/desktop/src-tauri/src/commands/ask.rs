@@ -2,10 +2,11 @@
 //! proposed change out. Digest: a session's latest message, retold short. Last answer: that
 //! message word for word, for the clipboard.
 
-use std::path::Path;
+use std::path::PathBuf;
 
 use ow_core::ask::{self, AskMode};
 use ow_core::digest::{self, DigestKind};
+use ow_core::sessions::SessionScanner;
 use ow_core::{repo, session_state, write, Envelope, Preview, Store};
 use serde::Serialize;
 use tauri::State;
@@ -27,20 +28,31 @@ pub struct AskReply {
     pub preview_error: Option<String>,
 }
 
+/// The transcript of the conversation terminal `id` shows: `session` when the window knows it
+/// (an agent pane, or a conversation switched inside Claude), else the one its hooks reported.
+/// A conversation whose hooks never reported (an agent pane, a resumed session not run yet) is
+/// looked up in Claude's own folders by its id.
+fn transcript_for(id: &str, session: Option<String>) -> Option<PathBuf> {
+    let saved = session_state::load(&session_state::dir(), id);
+    let shown = session.or_else(|| saved.as_ref().and_then(|s| s.session_id.clone())).unwrap_or_else(|| id.to_owned());
+    let reported = saved.and_then(|s| s.transcript).map(PathBuf::from).filter(|path| path.is_file());
+    let matches = |path: &PathBuf| path.file_stem().is_some_and(|stem| stem == shown.as_str());
+    reported.clone().filter(matches).or_else(|| SessionScanner::default().transcript_of(&shown)).or(reported)
+}
+
 /// Retells the latest message of the Claude session in terminal `id`, short and in the app's
 /// language. Reads the session's transcript; the session itself is not touched.
 #[tauri::command(async)]
-pub fn digest(state: State<AppState>, id: String, kind: DigestKind) -> CmdResult<String> {
-    let transcript = session_state::load(&session_state::dir(), &id).and_then(|s| s.transcript).ok_or("this session has not said anything yet")?;
-    digest::run(Path::new(&transcript), kind, &config(&state).lang).map_err(err)
+pub fn digest(state: State<AppState>, id: String, session: Option<String>, kind: DigestKind) -> CmdResult<String> {
+    let transcript = transcript_for(&id, session).ok_or("Claude has not written anything in this session yet")?;
+    digest::run(&transcript, kind, &config(&state).lang).map_err(err)
 }
 
-/// The latest answer of the Claude session in terminal `id`, word for word, for ⌘A to copy.
-/// None when the session has not answered yet.
+/// The latest answer of the conversation terminal `id` shows, word for word, for ⌘A to copy.
+/// None only when Claude has written nothing in it at all.
 #[tauri::command(async)]
-pub fn last_answer(id: String) -> Option<String> {
-    let transcript = session_state::load(&session_state::dir(), &id)?.transcript?;
-    session_state::transcript_tail(Path::new(&transcript)).as_deref().and_then(digest::last_answer)
+pub fn last_answer(id: String, session: Option<String>) -> Option<String> {
+    digest::from_transcript(&transcript_for(&id, session)?, digest::last_answer)
 }
 
 /// Runs Claude once in the project's folder. Nothing is written: a proposal comes back as an

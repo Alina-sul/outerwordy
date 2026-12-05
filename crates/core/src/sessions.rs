@@ -85,6 +85,13 @@ impl SessionScanner {
     pub fn last_activity(&self, local_path: &str) -> Option<DateTime<Utc>> {
         self.sessions_for(local_path, &[]).first().map(|s| s.last_at)
     }
+
+    /// Where Claude Code keeps conversation `session_id`, in whichever project folder it lives.
+    /// For a session whose hooks never reported its transcript (resumed and not yet run).
+    pub fn transcript_of(&self, session_id: &str) -> Option<PathBuf> {
+        let name = format!("{session_id}.jsonl");
+        fs::read_dir(&self.projects_dir).ok()?.flatten().map(|dir| dir.path().join(&name)).find(|path| path.is_file())
+    }
 }
 
 /// Reads only the lines we need: the id and cwd from the first message line, the AI title and

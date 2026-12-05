@@ -179,8 +179,14 @@ class FieldStore {
 
   /** Says no to something for good: it is saved in the config, so it outlives the window. */
   async dismiss(key: string): Promise<void> {
-    if (!this.config || this.isDismissed(key)) return;
-    const dismissed = [...this.config.dismissed, key];
+    await this.dismissAll([key]);
+  }
+
+  /** Says no to many things for good with one config write. */
+  async dismissAll(keys: string[]): Promise<void> {
+    const fresh = keys.filter((key) => !this.isDismissed(key));
+    if (!this.config || fresh.length === 0) return;
+    const dismissed = [...this.config.dismissed, ...fresh];
     this.config = { ...this.config, dismissed };
     try {
       this.config = await api.saveConfig({ dismissed });

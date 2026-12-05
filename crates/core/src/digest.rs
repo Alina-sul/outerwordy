@@ -54,10 +54,14 @@ fn last_chars(s: &str, max: usize) -> String {
     s.chars().skip(skip).collect()
 }
 
-/// Reads the latest turn out of transcript text: the last prompt and Claude's words after it.
+/// Reads Claude's latest message out of transcript text: the newest turn in which Claude wrote
+/// something, with the prompt that started it. A turn still waiting for its first words, or one
+/// that only ran tools, falls back to the turn before, so there is something to read whenever
+/// Claude has written anything at all.
 pub fn last_exchange(tail: &str) -> Option<Exchange> {
     let mut asked = None;
     let mut said: Vec<String> = Vec::new();
+    let mut latest = None;
     for entry in tail.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok()) {
         if entry["isSidechain"] == true {
             continue;
@@ -69,12 +73,17 @@ pub fn last_exchange(tail: &str) -> Option<Exchange> {
                     said.clear();
                 }
             }
-            Some("assistant") => said.extend(text_blocks(&entry["message"]["content"]).into_iter().map(str::to_owned)),
+            Some("assistant") => {
+                said.extend(text_blocks(&entry["message"]["content"]).into_iter().map(str::to_owned));
+                let joined = said.join("\n\n");
+                if !joined.trim().is_empty() {
+                    latest = Some(Exchange { asked: asked.clone(), said: last_chars(&joined, SAID_MAX) });
+                }
+            }
             _ => {}
         }
     }
-    let said = said.join("\n\n");
-    (!said.trim().is_empty()).then(|| Exchange { asked, said: last_chars(&said, SAID_MAX) })
+    latest
 }
 
 /// Claude's latest answer, as ⌘A copies it: the last stretch of text it wrote with no tool call
@@ -135,9 +144,15 @@ pub fn build_prompt(kind: DigestKind, exchange: &Exchange, lang: &str) -> String
     )
 }
 
+/// Reads something from the end of a transcript, and from the whole file when the end does not
+/// hold it: huge tool output can fill the tail while the message sits just before it.
+pub fn from_transcript<T>(transcript: &Path, read: impl Fn(&str) -> Option<T>) -> Option<T> {
+    transcript_tail(transcript).as_deref().and_then(&read).or_else(|| std::fs::read_to_string(transcript).ok().as_deref().and_then(&read))
+}
+
 /// Retells a session's latest message. Blocking: call it off the main thread.
 pub fn run(transcript: &Path, kind: DigestKind, lang: &str) -> Result<String> {
-    let exchange = transcript_tail(transcript).as_deref().and_then(last_exchange).ok_or_else(|| Error::Other("this session has not said anything yet".into()))?;
+    let exchange = from_transcript(transcript, last_exchange).ok_or_else(|| Error::Other("Claude has not written anything in this session yet".into()))?;
     let prompt = build_prompt(kind, &exchange, lang);
     // Outside any project, so no project instructions ride along and nothing is listed there.
     let answer = run_claude(&std::env::temp_dir(), &["-p", &prompt, "--output-format", "json", "--model", MODEL, "--tools", "", "--no-session-persistence"])?;
@@ -200,6 +215,19 @@ mod tests {
         let waiting = [says("The old answer."), line(json!({"type":"user","message":{"content":"next please"}}))].concat();
         assert_eq!(last_answer(&waiting).as_deref(), Some("The old answer."));
         assert_eq!(last_answer(&line(json!({"type":"user","message":{"content":"hi"}}))), None, "nothing said yet");
+    }
+
+    #[test]
+    fn a_turn_without_words_yet_falls_back_to_the_last_answer() {
+        let tail = [
+            line(json!({"type":"user","message":{"content":"first question"}})),
+            assistant("The answer."),
+            line(json!({"type":"user","message":{"content":"now do it"}})),
+            line(json!({"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash"}]}})),
+        ]
+        .concat();
+        let exchange = last_exchange(&tail).unwrap();
+        assert_eq!((exchange.asked.as_deref(), exchange.said.as_str()), (Some("first question"), "The answer."));
     }
 
     #[test]

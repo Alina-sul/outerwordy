@@ -32,7 +32,7 @@
   async function retell(kind: DigestKind) {
     const mine = ++asked;
     digest = { kind, text: null, error: null };
-    const result = await api.digest(term.id, kind).then(
+    const result = await api.digest(term.id, terms.shownSession(term), kind).then(
       (text) => ({ kind, text, error: null }),
       (e: unknown) => ({ kind, text: null, error: String(e) }),
     );

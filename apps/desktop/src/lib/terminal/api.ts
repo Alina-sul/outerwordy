@@ -114,22 +114,29 @@ export const imageSave = (bytes: Uint8Array, ext: string) =>
 export const clipboardWrite = (text: string) =>
   native ? invoke<void>("clipboard_write", { text }) : navigator.clipboard.writeText(text);
 
-/** Claude's latest answer in terminal `id`, word for word; null before it has answered. */
-export const lastAnswer = (id: string) =>
-  native ? invoke<string | null>("last_answer", { id }) : mock.lastAnswer();
+/**
+ * Claude's latest answer in terminal `id`, word for word; null only when it has written nothing.
+ * `session` is the conversation the pane shows, when the window knows it.
+ */
+export const lastAnswer = (id: string, session: string | null) =>
+  native ? invoke<string | null>("last_answer", { id, session }) : mock.lastAnswer();
 
 /** Reads the clipboard for ⌘V: text, or an image saved where Claude can read it. Native only. */
 export const clipboardRead = () => invoke<Clip>("clipboard_read");
 
-/** Stops a background agent and takes it off Claude's list. A plain browser has none. */
 /** The signed-in account and plan limits. A plain browser has neither. */
 export const usageRead = () =>
   native
     ? invoke<UsageView>("usage_read")
     : Promise.resolve<UsageView>({ account: null, limits: null });
 
+/** Stops a background agent and takes it off Claude's list. A plain browser has none. */
 export const agentRemove = (id: string) =>
   native ? invoke<void>("agent_remove", { id }) : Promise.resolve();
+
+/** Takes many ended agents off Claude's list in one call. */
+export const agentsRemoveEnded = (ids: string[]) =>
+  native ? invoke<void>("agents_remove_ended", { ids }) : Promise.resolve();
 
 export const termEnd = (id: string) =>
   native ? invoke<void>("term_end", { id }) : mock.termEnd(id);
@@ -162,8 +169,8 @@ export const ask = (project: string, mode: AskMode, text: string) =>
   native ? invoke<AskReply>("ask", { project, mode, text }) : mock.ask(project, mode, text);
 
 /** A Claude session's latest message, retold short in the app's language. The session is not touched. */
-export const digest = (id: string, kind: DigestKind) =>
-  native ? invoke<string>("digest", { id, kind }) : mock.digest(kind);
+export const digest = (id: string, session: string | null, kind: DigestKind) =>
+  native ? invoke<string>("digest", { id, session, kind }) : mock.digest(kind);
 
 /**
  * Calls `handler` with the full terminal list whenever any session changes state. Returns the

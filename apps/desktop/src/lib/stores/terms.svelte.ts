@@ -300,6 +300,18 @@ class TermStore {
     await field.dismiss(`session:${id}`);
   }
 
+  /**
+   * Deletes many sessions that have nothing running: ended agents come off Claude's list in one
+   * call and every one is hidden here with one config write.
+   * @param sessionIds the conversations to hide for good
+   * @param agentIds the ended agents among them, by the id Claude lists them under
+   */
+  async removeEnded(sessionIds: string[], agentIds: string[]): Promise<void> {
+    if (agentIds.length) await this.attempt(() => api.agentsRemoveEnded(agentIds));
+    await field.dismissAll(sessionIds.map((id) => `session:${id}`));
+    await this.loadAgents();
+  }
+
   /** Types text into a session and presses Enter, whether or not it is on screen. */
   async say(id: string, text: string): Promise<void> {
     await this.attempt(async () => {

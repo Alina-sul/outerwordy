@@ -2,11 +2,11 @@
 //! The session itself lives in a detached host (`ow-pty`); these commands are the bridge.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use chrono::Utc;
-use ow_core::agents::{self, Agent, AgentKind};
+use ow_core::agents::{self, Agent, AgentKind, AgentState};
 use ow_core::session_state::{self, SessionState};
 use ow_core::terms::{self, Term, TermKind};
 use ow_core::{notes, repo, Store};
@@ -131,16 +131,30 @@ pub fn agents_list(state: State<AppState>) -> Vec<Agent> {
 }
 
 /// Opens one of Claude's background agents in a terminal here. The id must be one Claude lists
-/// right now, which also keeps anything else out of the command line.
+/// right now, which also keeps anything else out of the command line. A running agent is
+/// attached; an ended one is resumed as a Claude session in the folder it worked in, which
+/// may be a worktree its app's folder would not find.
 #[tauri::command(async)]
 pub fn agent_open(state: State<AppState>, id: String) -> CmdResult<TermView> {
     let agent = agents_list(state)
         .into_iter()
         .find(|a| a.kind == AgentKind::Background && a.id.as_deref() == Some(id.as_str()))
-        .ok_or("Claude is no longer running that agent")?;
-    let term = Term { id, project: agent.project.unwrap_or_default(), kind: TermKind::Agent, cwd: agent.cwd, created_at: Utc::now(), move_id: None, goal: agent.name };
+        .ok_or("Claude no longer lists that agent")?;
+    let ended = agent.state == AgentState::Ended;
+    let (id, kind) = match agent.session_id.filter(|_| ended) {
+        Some(session) => (session, TermKind::Claude),
+        None if ended => return Err("Claude kept no conversation for that agent".into()),
+        None => (id, TermKind::Agent),
+    };
+    if ended && !Path::new(&agent.cwd).is_dir() {
+        return Err(format!("the folder that agent worked in is gone: {}", agent.cwd));
+    }
+    let term = Term { id, project: agent.project.unwrap_or_default(), kind, cwd: agent.cwd, created_at: Utc::now(), move_id: None, goal: agent.name };
+    if kind == TermKind::Claude {
+        notes::ensure(&notes::root(), &term.id, term.goal.as_deref(), None).map_err(err)?;
+    }
     if !ow_pty::alive(&terms::sock_path(&term.id)) {
-        start_host(&term, false, None, &[])?;
+        start_host(&term, ended, None, &[])?;
     }
     terms::add(&terms::registry_path(), term.clone()).map_err(err)?;
     Ok(view(term))
@@ -155,6 +169,19 @@ pub fn agent_remove(state: State<AppState>, id: String) -> CmdResult<()> {
     }
     agents::remove(&id);
     Ok(())
+}
+
+/// Deletes many ended agents at once from Claude's list. Only ids Claude lists as ended are
+/// passed on, so nothing else reaches its command line and nothing running is touched.
+#[tauri::command(async)]
+pub fn agents_remove_ended(state: State<AppState>, ids: Vec<String>) {
+    let ended: Vec<String> = agents_list(state)
+        .into_iter()
+        .filter(|a| a.state == AgentState::Ended)
+        .filter_map(|a| a.id)
+        .filter(|id| ids.contains(id))
+        .collect();
+    agents::remove_ended(&ended);
 }
 
 /// Connects the window to a terminal and streams its output: raw bytes for what the program

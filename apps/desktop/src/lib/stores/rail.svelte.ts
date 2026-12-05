@@ -1,6 +1,8 @@
 import { RAIL_PAGE } from "$lib/terminal/constants";
 
 const STORAGE_KEY = "ow.sessions.folded";
+/** Sections that start folded: long lists to go over now and then, not to watch. */
+const FOLDED_AT_FIRST = ["done"];
 
 function load(): string[] {
   try {
@@ -17,18 +19,19 @@ function load(): string[] {
  * sessions never draw thirty rows at once.
  */
 class RailStore {
+  /** The sections whose fold the person changed from how they start. */
   private folded = $state<string[]>(load());
   /** How many rows each section draws now, by section; a new window starts at one page. */
   private shown = $state<Record<string, number>>({});
 
   /** Whether a section shows only its header. */
   isFolded(group: string): boolean {
-    return this.folded.includes(group);
+    return this.folded.includes(group) !== FOLDED_AT_FIRST.includes(group);
   }
 
   /** Folds an open section or opens a folded one. */
   toggle(group: string): void {
-    this.folded = this.isFolded(group)
+    this.folded = this.folded.includes(group)
       ? this.folded.filter((g) => g !== group)
       : [...this.folded, group];
     try {

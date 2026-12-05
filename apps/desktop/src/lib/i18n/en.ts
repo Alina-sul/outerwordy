@@ -347,7 +347,7 @@ export const en = {
   "digest.working": "Reading Claude's last message…",
   "digest.close": "Close",
   "term.answer.copied": "Copied Claude's latest answer ({n} characters)",
-  "term.answer.none": "Claude has not answered in this session yet",
+  "term.answer.none": "Claude has written nothing in this session yet",
   "term.context": "memory",
   "term.compact": "Compact",
   "term.new.claude": "New Claude session",
@@ -453,6 +453,8 @@ export const en = {
   "sessions.outside.resting": "resting · open it here",
   "sessions.outside.open": "{ago} ago · bring it here",
   "sessions.outside.running": "open in another window",
+  "sessions.done": "Completed",
+  "sessions.done.agent": "agent finished {ago} ago · read it back",
   "sessions.empty.sub":
     "A session is a real Claude terminal in one app's folder. Type what you want, or paste a spec.",
   "sessions.noGoal": "Claude session",

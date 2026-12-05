@@ -23,6 +23,9 @@ pub enum AgentState {
     Working,
     /// Stopped on something only the person can give.
     Blocked,
+    /// Finished, stopped or failed, with nothing left running: what `--all` adds to the list.
+    #[serde(alias = "done", alias = "stopped", alias = "failed")]
+    Ended,
     #[serde(other)]
     Resting,
 }
@@ -41,6 +44,9 @@ pub struct Agent {
     pub kind: AgentKind,
     #[serde(default = "resting")]
     pub state: AgentState,
+    /// `idle` or `busy` while its process is alive; missing once it has exited.
+    #[serde(default, skip_serializing)]
+    pub status: Option<String>,
     /// When Claude started it, in milliseconds since 1970; orders the rail like Claude's list.
     #[serde(default)]
     pub started_at: Option<i64>,
@@ -54,16 +60,24 @@ fn resting() -> AgentState {
 }
 
 /// Reads Claude's list. An entry this build cannot read is skipped, so a new field or kind in a
-/// later Claude never empties the whole list.
+/// later Claude never empties the whole list. A finished agent whose process is still alive
+/// waits for the person like any resting session; only an exited one counts as ended.
 pub fn parse(json: &str) -> Vec<Agent> {
     let entries: Vec<serde_json::Value> = serde_json::from_str(json).unwrap_or_default();
-    entries.into_iter().filter_map(|entry| serde_json::from_value(entry).ok()).collect()
+    let mut found: Vec<Agent> = entries.into_iter().filter_map(|entry| serde_json::from_value(entry).ok()).collect();
+    for agent in &mut found {
+        if agent.state == AgentState::Ended && agent.status.is_some() {
+            agent.state = AgentState::Resting;
+        }
+    }
+    found
 }
 
-/// The agents running now. Empty when Claude is not installed or has none.
+/// Every agent Claude knows on this Mac, running or ended, as its agents view lists them. Empty
+/// when Claude is not installed or has none.
 pub fn list() -> Vec<Agent> {
     Command::new("claude")
-        .args(["agents", "--json"])
+        .args(["agents", "--json", "--all"])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
@@ -71,11 +85,29 @@ pub fn list() -> Vec<Agent> {
         .unwrap_or_default()
 }
 
+/// How many `claude rm` run at once when many agents are deleted together.
+const REMOVE_AT_ONCE: usize = 8;
+
+fn claude_quiet(args: &[&str]) {
+    let _ = Command::new("claude").args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
 /// Stops a background agent and takes it off Claude's list. Claude keeps the conversation and
 /// refuses `rm` when the agent's worktree has unpushed work, which is then left as it is.
 pub fn remove(id: &str) {
-    for verb in ["stop", "rm"] {
-        let _ = Command::new("claude").args([verb, id]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    claude_quiet(&["stop", id]);
+    claude_quiet(&["rm", id]);
+}
+
+/// Takes many ended agents off Claude's list, a few at a time. Nothing is running, so there is
+/// nothing to stop first.
+pub fn remove_ended(ids: &[String]) {
+    for chunk in ids.chunks(REMOVE_AT_ONCE) {
+        std::thread::scope(|scope| {
+            for id in chunk {
+                scope.spawn(move || claude_quiet(&["rm", id]));
+            }
+        });
     }
 }
 
@@ -97,11 +129,14 @@ mod tests {
     fn claude_s_list_is_read_and_unknown_entries_are_skipped() {
         let json = r#"[
             {"id":"0fb3","cwd":"/u/a","kind":"background","sessionId":"0fb3-x","name":"install","state":"blocked","startedAt":1},
-            {"pid":7,"cwd":"/u/b","kind":"interactive","sessionId":"s2","state":"done"},
-            {"cwd":"/u/c","kind":"hologram"}
+            {"pid":7,"cwd":"/u/b","kind":"interactive","sessionId":"s2","state":"done","status":"idle"},
+            {"cwd":"/u/c","kind":"hologram"},
+            {"id":"9a","cwd":"/u/d","kind":"background","state":"done"},
+            {"id":"9b","cwd":"/u/d","kind":"background","state":"failed"}
         ]"#;
         let agents = parse(json);
-        assert_eq!(agents.len(), 2);
+        assert_eq!(agents.len(), 4);
+        assert_eq!((agents[2].state, agents[3].state), (AgentState::Ended, AgentState::Ended), "exited ones are ended");
         assert_eq!((agents[0].id.as_deref(), agents[0].kind, agents[0].state), (Some("0fb3"), AgentKind::Background, AgentState::Blocked));
         assert_eq!((agents[1].id.as_deref(), agents[1].kind, agents[1].state), (None, AgentKind::Interactive, AgentState::Resting));
         assert_eq!((agents[0].started_at, agents[1].started_at), (Some(1), None));

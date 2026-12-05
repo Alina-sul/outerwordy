@@ -20,6 +20,12 @@ export function attachedName(lines: string[]): string | null {
   return null;
 }
 
+/** Whether a name on screen is this agent's; a long name Claude cut short ends in "…". */
+function sameName(agentName: string, onScreen: string): boolean {
+  if (!onScreen.endsWith("…")) return agentName === onScreen;
+  return agentName.startsWith(onScreen.slice(0, -1).trimEnd());
+}
+
 /**
  * The agent a pane shows, by the name on its screen. `current` wins a tie, so two agents with
  * one name never move the pane's row by mistake. `null` when no agent has that name.
@@ -27,7 +33,7 @@ export function attachedName(lines: string[]): string | null {
 export function shownAgent(lines: string[], agents: Agent[], current: string): string | null {
   const name = attachedName(lines);
   if (!name) return null;
-  const named = agents.filter((a) => a.id && a.name === name);
+  const named = agents.filter((a) => a.id && a.name !== null && sameName(a.name, name));
   if (named.some((a) => a.id === current)) return current;
   return named.length === 1 ? (named[0]?.id ?? null) : null;
 }

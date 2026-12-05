@@ -78,9 +78,9 @@ class TermStore {
    * opened from Claude's list has none, so Claude's own word for it is used.
    */
   activity(term: Term): Activity {
-    const moved = this.movedTo(term);
-    if (term.kind !== "agent" && !moved) return activityOf(term);
-    const state = (moved ?? this.agents.find((a) => a.id === term.id))?.state;
+    const shown = this.shownAgent(term);
+    if (!shown) return activityOf(term);
+    const state = this.agents.find((a) => a.id === shown)?.state;
     return state === "blocked" ? "needs" : state === "working" ? "running" : "idle";
   }
 
@@ -92,6 +92,15 @@ class TermStore {
   movedTo(term: Term): Agent | null {
     if (term.kind !== "claude") return null;
     return this.agents.find((a) => a.term === term.id && a.state !== "ended") ?? null;
+  }
+
+  /**
+   * The agent a pane talks to now, by Claude's id: one picked in Claude's agents view (←), else
+   * the one it was opened on or moved into. `null` for a pane that talks to no agent.
+   */
+  shownAgent(term: Term): string | null {
+    const own = term.kind === "agent" ? term.id : (this.movedTo(term)?.id ?? null);
+    return own && (this.agentShown[term.id] ?? own);
   }
 
   /** Opens one of Claude's background agents in a terminal here; `null` when it could not. */
@@ -113,15 +122,16 @@ class TermStore {
 
   /** The conversation a terminal shows now: its own, or one switched to inside Claude. */
   shownSession(term: Term): string {
-    if (term.kind !== "agent")
-      return this.movedTo(term)?.sessionId ?? term.state?.sessionId ?? term.id;
-    const id = this.agentShown[term.id] ?? term.id;
-    return this.agents.find((a) => a.id === id)?.sessionId ?? id;
+    const own = term.state?.sessionId ?? term.id;
+    const id = this.shownAgent(term);
+    if (!id) return own;
+    return this.agents.find((a) => a.id === id)?.sessionId ?? (term.kind === "agent" ? id : own);
   }
 
   /** Notes which agent an attached pane shows now, from the name on its screen. */
   readAgentScreen(term: Term, lines: string[]): void {
-    const current = this.agentShown[term.id] ?? term.id;
+    const current = this.shownAgent(term);
+    if (!current) return;
     const shown = shownAgent(lines, this.agents, current);
     if (shown && shown !== current) this.agentShown = { ...this.agentShown, [term.id]: shown };
   }
@@ -136,7 +146,7 @@ class TermStore {
    * `null` while it shows its own conversation.
    */
   switchedTo(term: Term): { project: string; title: string | null } | null {
-    if (term.kind === "agent" && (this.agentShown[term.id] ?? term.id) === term.id) return null;
+    if (term.kind === "agent" && this.shownAgent(term) === term.id) return null;
     const id = this.shownSession(term);
     if (id === term.id) return null;
     const agent = this.agents.find((a) => a.sessionId === id);

@@ -139,9 +139,10 @@ class TermStore {
    */
   readAgentScreen(term: Term, lines: string[]): void {
     const seen = shownAgent(lines, this.agents, this.shownAgent(term));
-    if (!seen) return;
+    if (!seen || (seen === "none" && term.kind !== "claude")) return;
     const ownSession = term.kind === "claude" ? (term.state?.sessionId ?? term.id) : null;
-    const next = seen.sessionId !== null && seen.sessionId === ownSession ? null : agentKey(seen);
+    const own = seen === "none" || (seen.sessionId !== null && seen.sessionId === ownSession);
+    const next = own ? null : agentKey(seen);
     if (next === (this.agentShown[term.id] ?? null)) return;
     const rest = Object.fromEntries(
       Object.entries(this.agentShown).filter(([id]) => id !== term.id),

@@ -33,13 +33,19 @@ export function agentKey(agent: Agent): string | null {
 
 /**
  * The agent a pane shows, by the name on its screen. `current` wins a tie, then a live agent
- * over an ended one, so two agents with one name never move the pane's row by mistake. `null`
- * when no single agent has that name.
+ * over an ended one, so two agents with one name never move the pane's row by mistake.
+ * `"none"` when the name is no agent's (the pane's own conversation is not always listed);
+ * `null` when the screen names nothing or several agents fit.
  */
-export function shownAgent(lines: string[], agents: Agent[], current: string | null): Agent | null {
+export function shownAgent(
+  lines: string[],
+  agents: Agent[],
+  current: string | null,
+): Agent | "none" | null {
   const name = attachedName(lines);
   if (!name) return null;
   const named = agents.filter((a) => agentKey(a) && a.name !== null && sameName(a.name, name));
+  if (!named.length) return "none";
   const mine = named.find((a) => agentKey(a) === current);
   if (mine) return mine;
   const live = named.filter((a) => a.state !== "ended");

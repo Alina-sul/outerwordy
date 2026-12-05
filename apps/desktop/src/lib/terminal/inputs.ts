@@ -28,6 +28,62 @@ export function openLinks(term: Terminal): void {
   term.options.linkHandler = { activate: open, allowNonHttpProtocols: false };
 }
 
+/** A web address in terminal text; trailing punctuation is trimmed after the match. */
+const URL_IN_TEXT = /https?:\/\/[^\s"'<>`]+/g;
+const TRAILING = /[.,;:!?)\]]+$/;
+
+/** The logical line (soft-wrapped rows joined) under a buffer row, and where that row starts in it. */
+function wrappedLine(term: Terminal, row: number): { text: string; rowStart: number } {
+  const buffer = term.buffer.active;
+  let start = row;
+  while (start > 0 && buffer.getLine(start)?.isWrapped) start--;
+  let text = "";
+  for (let y = start; y === start || buffer.getLine(y)?.isWrapped; y++) {
+    const line = buffer.getLine(y);
+    if (!line) break;
+    text += line.translateToString(false);
+  }
+  return { text, rowStart: (row - start) * term.cols };
+}
+
+/** The web address drawn under the pointer, or `null`. */
+function urlAt(term: Terminal, e: MouseEvent): string | null {
+  const screen = term.element?.querySelector(".xterm-screen");
+  if (!screen) return null;
+  const box = screen.getBoundingClientRect();
+  const col = Math.floor(((e.clientX - box.left) / box.width) * term.cols);
+  const row = Math.floor(((e.clientY - box.top) / box.height) * term.rows);
+  if (col < 0 || row < 0 || col >= term.cols || row >= term.rows) return null;
+  const { text, rowStart } = wrappedLine(term, term.buffer.active.viewportY + row);
+  const at = rowStart + col;
+  for (const match of text.matchAll(URL_IN_TEXT)) {
+    const url = match[0].replace(TRAILING, "");
+    if (at >= match.index && at < match.index + url.length) return url;
+  }
+  return null;
+}
+
+/**
+ * ⌘-click opens the web address under the pointer. Claude Code turns on mouse tracking, which
+ * hands every click to Claude and leaves the link handlers above deaf, so this listens first.
+ * @param host the element around the terminal
+ * @param term the terminal whose text is read
+ * @returns stops listening
+ */
+export function cmdClickLinks(host: HTMLElement, term: Terminal): () => void {
+  const onDown = (e: MouseEvent) => {
+    if (!e.metaKey || e.button !== 0) return;
+    const url = urlAt(term, e);
+    if (!url) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void openUrl(url);
+  };
+  // Capture: xterm's own mouse handling would send the click to Claude instead.
+  host.addEventListener("mousedown", onDown, true);
+  return () => host.removeEventListener("mousedown", onDown, true);
+}
+
 /** OSC 52: a program in the terminal setting the clipboard. */
 const OSC_CLIPBOARD = 52;
 

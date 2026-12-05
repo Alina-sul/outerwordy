@@ -5,7 +5,13 @@
   import "@xterm/xterm/css/xterm.css";
   import { terms } from "$lib/stores/terms.svelte";
   import * as api from "$lib/terminal/api";
-  import { clipboardKeys, dropFiles, openLinks, pasteImages } from "$lib/terminal/inputs";
+  import {
+    clipboardKeys,
+    cmdClickLinks,
+    dropFiles,
+    openLinks,
+    pasteImages,
+  } from "$lib/terminal/inputs";
   import { t } from "$lib/i18n/index.svelte";
   import { field } from "$lib/stores/field.svelte";
   import {
@@ -60,6 +66,7 @@
     clipboardKeys(term, () => void copyAnswer());
     term.open(host);
     const stopPaste = pasteImages(host, term);
+    const stopLinks = cmdClickLinks(host, term);
     const stopDrop = dropFiles(term);
     fit.fit();
 
@@ -94,6 +101,7 @@
     return () => {
       clearTimeout(settle);
       stopPaste();
+      stopLinks();
       stopDrop();
       observer.disconnect();
       typing.dispose();

@@ -110,19 +110,16 @@ async function pasteClipboard(term: Terminal): Promise<void> {
  * ⌘C and ⌘V in the terminal. The webview's own Copy finds nothing in xterm's drawn selection and
  * its Paste does not reliably reach the terminal, so in the app both go through the Mac's
  * clipboard directly. Claude Code's copy, sent as OSC 52, reaches the clipboard too, and
- * Option-drag selects even while Claude is listening to the mouse. ⌘A copies Claude's latest
- * answer instead of selecting the screen, which in a Claude session is mostly scrollback.
+ * Option-drag selects even while Claude is listening to the mouse. ⌘A is `answerKey`.
  * @param term the terminal to copy from and paste into
- * @param copyAnswer what ⌘A does
  */
-export function clipboardKeys(term: Terminal, copyAnswer: () => void): void {
+export function clipboardKeys(term: Terminal): void {
   term.options.macOptionClickForcesSelection = true;
   term.attachCustomKeyEventHandler((e) => {
     if (e.type !== "keydown" || !e.metaKey || e.altKey || e.ctrlKey) return true;
     const key = e.key.toLowerCase();
     if (key === "c" && term.hasSelection()) void clipboardWrite(term.getSelection());
     else if (key === "v" && native) void pasteClipboard(term);
-    else if (key === "a") copyAnswer();
     else return true;
     e.preventDefault();
     return false;
@@ -132,6 +129,37 @@ export function clipboardKeys(term: Terminal, copyAnswer: () => void): void {
     if (text) void clipboardWrite(text);
     return true;
   });
+}
+
+/** Whether the person is typing in a text box outside the terminal, where ⌘A selects its text. */
+function typingElsewhere(host: HTMLElement): boolean {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement) || host.contains(el)) return false;
+  return (
+    el.isContentEditable || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+  );
+}
+
+/**
+ * ⌘A copies Claude's latest answer while this terminal is on screen, focused or not. Without it
+ * ⌘A after a click on the rail fell to the webview's Select All and copied the whole window.
+ * A text box keeps its own ⌘A.
+ * @param host the element around the terminal
+ * @param copyAnswer what ⌘A does
+ * @returns stops listening
+ */
+export function answerKey(host: HTMLElement, copyAnswer: () => void): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (!e.metaKey || e.altKey || e.ctrlKey || e.shiftKey || e.key.toLowerCase() !== "a") return;
+    if (!host.checkVisibility() || typingElsewhere(host)) return;
+    e.preventDefault();
+    // Two panes on screen copy once.
+    e.stopImmediatePropagation();
+    copyAnswer();
+  };
+  // Capture: it runs before xterm's own handler and before the webview selects anything.
+  window.addEventListener("keydown", onKey, true);
+  return () => window.removeEventListener("keydown", onKey, true);
 }
 
 /**

@@ -6,6 +6,7 @@
   import { terms } from "$lib/stores/terms.svelte";
   import * as api from "$lib/terminal/api";
   import {
+    answerKey,
     clipboardKeys,
     cmdClickLinks,
     dropFiles,
@@ -63,11 +64,12 @@
     const fit = new FitAddon();
     term.loadAddon(fit);
     openLinks(term);
-    clipboardKeys(term, () => void copyAnswer());
+    clipboardKeys(term);
     term.open(host);
     const stopPaste = pasteImages(host, term);
     const stopLinks = cmdClickLinks(host, term);
     const stopDrop = dropFiles(term);
+    const stopAnswer = answerKey(host, () => void copyAnswer());
     fit.fit();
 
     let settle: ReturnType<typeof setTimeout> | undefined;
@@ -103,6 +105,7 @@
       stopPaste();
       stopLinks();
       stopDrop();
+      stopAnswer();
       observer.disconnect();
       typing.dispose();
       resizing.dispose();

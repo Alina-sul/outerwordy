@@ -101,8 +101,8 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
   `sessionSide.ts`) follows the selected session: one glowing pink next-step button, then what
   we're on (Handover) and where it stands (plan steps). The step is, first match wins: Claude
   waiting (hooks), the notes' "Next for you" line, uncommitted then unpushed work
-  (`repo::unsaved`), the first "Only a person can test" item, else Daily moves. » or « hides it,
-  and it steps aside under 1100 px.
+  (`repo::unsaved`), the first "Only a person can test" item, else Daily moves. » or « hides or shows it at any width,
+  and it starts hidden under 1100 px (narrower columns there).
 - **Only reading buttons under the terminal.** The terminal is the real Claude Code; anything the
   person can type there does not get a button. Compact and Fresh start are the exception because
   the app knows when they are due (`advice` in `lib/terminal/describe.ts`).

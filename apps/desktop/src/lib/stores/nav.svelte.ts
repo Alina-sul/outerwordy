@@ -43,14 +43,18 @@ function saveFlag(key: string, on: boolean): void {
   }
 }
 
-/** A remembered yes/no; no when storage cannot be read. */
-function readFlag(key: string): boolean {
+/** A remembered yes/no; `fallback` when it was never saved or storage cannot be read. */
+function readFlag(key: string, fallback = false): boolean {
   try {
-    return localStorage.getItem(key) === "1";
+    const saved = localStorage.getItem(key);
+    return saved === null ? fallback : saved === "1";
   } catch {
-    return false;
+    return fallback;
   }
 }
+
+/** Below this width the session panel starts hidden, so the terminal keeps the room. */
+const NARROW_PX = 1100;
 
 class NavStore {
   /** Places visited, oldest first; `cursor` points at the one on screen. */
@@ -67,7 +71,8 @@ class NavStore {
   viewer = $state<string | null>(null);
   /** Whether the Sessions rail is tucked away, so the terminal takes the whole width. */
   railHidden = $state(readFlag(RAIL_KEY));
-  sideHidden = $state(readFlag(SIDE_KEY));
+  /** Whether the session panel is tucked away; the button alone decides, at any width. */
+  sideHidden = $state(readFlag(SIDE_KEY, window.innerWidth < NARROW_PX));
 
   /** Shows or hides the Sessions rail; remembered on this Mac. */
   toggleRail(): void {

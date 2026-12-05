@@ -430,16 +430,14 @@
     color: var(--fg2);
     max-inline-size: 46ch;
   }
-  /* Too narrow for three columns: the terminal keeps the room and the panel steps aside. */
+  /* Narrow: both side columns shrink so the terminal keeps the room. The panel still follows
+     its button; hiding it here made « do nothing. */
   @media (max-width: 1100px) {
     .sx.side {
-      grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+      grid-template-columns: minmax(190px, 230px) minmax(0, 1fr) minmax(200px, 240px);
     }
     .sx.bare.side {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .sx > :global(.side) {
-      display: none;
+      grid-template-columns: minmax(0, 1fr) minmax(200px, 240px);
     }
   }
   @media (max-width: 760px) {
@@ -453,6 +451,11 @@
       border-inline-end: 0;
       border-block-end: 1px solid var(--line);
       max-block-size: 34vh;
+    }
+    .sx > :global(.side) {
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--line);
+      max-block-size: 30vh;
     }
   }
 </style>

@@ -1,6 +1,6 @@
 import * as api from "$lib/terminal/api";
 import { COMPACT_COMMAND, ENTER_AFTER_MS, FRESH_PROMPT, KEY_ENTER } from "$lib/terminal/constants";
-import { shownAgent } from "$lib/terminal/agentScreen";
+import { agentKey, shownAgent } from "$lib/terminal/agentScreen";
 import { activityOf, needLine } from "$lib/terminal/describe";
 import { t } from "$lib/i18n/index.svelte";
 import { field } from "$lib/stores/field.svelte";
@@ -24,7 +24,7 @@ class TermStore {
   private handed = $state<Record<string, string>>({});
   /** Sessions seen ending a turn since they last started working. */
   private turnEnded = $state<Record<string, boolean>>({});
-  /** For an agent pane: the agent it was switched to inside Claude's agents view, by term id. */
+  /** The agent a pane was switched to inside Claude's agents view (`agentKey`), by term id. */
   private agentShown = $state<Record<string, string>>({});
   /** Sessions whose finished turn the person has not looked at yet. */
   private unseen = $state<Record<string, boolean>>({});
@@ -80,7 +80,7 @@ class TermStore {
   activity(term: Term): Activity {
     const shown = this.shownAgent(term);
     if (!shown) return activityOf(term);
-    const state = this.agents.find((a) => a.id === shown)?.state;
+    const state = this.agentBy(shown)?.state;
     return state === "blocked" ? "needs" : state === "working" ? "running" : "idle";
   }
 
@@ -95,12 +95,17 @@ class TermStore {
   }
 
   /**
-   * The agent a pane talks to now, by Claude's id: one picked in Claude's agents view (←), else
-   * the one it was opened on or moved into. `null` for a pane that talks to no agent.
+   * The agent a pane talks to now (`agentKey`): one picked in Claude's agents view (←), else
+   * the one it was opened on or moved into. `null` while a pane shows its own conversation.
    */
   shownAgent(term: Term): string | null {
+    if (term.kind === "shell") return null;
     const own = term.kind === "agent" ? term.id : (this.movedTo(term)?.id ?? null);
-    return own && (this.agentShown[term.id] ?? own);
+    return this.agentShown[term.id] ?? own;
+  }
+
+  private agentBy(key: string): Agent | null {
+    return this.agents.find((a) => a.id === key || a.sessionId === key) ?? null;
   }
 
   /** Opens one of Claude's background agents in a terminal here; `null` when it could not. */
@@ -125,15 +130,23 @@ class TermStore {
     const own = term.state?.sessionId ?? term.id;
     const id = this.shownAgent(term);
     if (!id) return own;
-    return this.agents.find((a) => a.id === id)?.sessionId ?? (term.kind === "agent" ? id : own);
+    return this.agentBy(id)?.sessionId ?? (term.kind === "agent" ? id : own);
   }
 
-  /** Notes which agent an attached pane shows now, from the name on its screen. */
+  /**
+   * Notes which conversation a pane shows now, from the name on its screen: another agent picked
+   * in Claude's agents view, or the session's own conversation again.
+   */
   readAgentScreen(term: Term, lines: string[]): void {
-    const current = this.shownAgent(term);
-    if (!current) return;
-    const shown = shownAgent(lines, this.agents, current);
-    if (shown && shown !== current) this.agentShown = { ...this.agentShown, [term.id]: shown };
+    const seen = shownAgent(lines, this.agents, this.shownAgent(term));
+    if (!seen) return;
+    const ownSession = term.kind === "claude" ? (term.state?.sessionId ?? term.id) : null;
+    const next = seen.sessionId !== null && seen.sessionId === ownSession ? null : agentKey(seen);
+    if (next === (this.agentShown[term.id] ?? null)) return;
+    const rest = Object.fromEntries(
+      Object.entries(this.agentShown).filter(([id]) => id !== term.id),
+    );
+    this.agentShown = next ? { ...rest, [term.id]: next } : rest;
   }
 
   /** Whether a conversation is on screen in one of this window's terminals. */

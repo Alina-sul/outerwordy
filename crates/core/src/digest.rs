@@ -87,38 +87,47 @@ pub fn last_exchange(tail: &str) -> Option<Exchange> {
 }
 
 /// Claude's latest answer, as ⌘A copies it: the last stretch of text it wrote with no tool call
-/// or prompt in between, so progress notes before a tool call are left out. A new prompt not
-/// answered yet leaves the previous answer as the latest.
+/// or prompt in between, taken from the newest finished turn (`stop_reason` `end_turn`), so a
+/// progress note written while Claude is still working, or before a tool call, is left out. A
+/// transcript that records no finished turn falls back to the newest stretch.
 pub fn last_answer(tail: &str) -> Option<String> {
     let mut stretch: Vec<String> = Vec::new();
-    let mut last: Option<String> = None;
-    let mut close = |stretch: &mut Vec<String>| {
+    let mut newest: Option<String> = None;
+    let mut finished: Option<String> = None;
+    // Set once an entry of the current stretch ends a turn; one message can span several entries.
+    let mut ends_turn = false;
+    let mut close = |stretch: &mut Vec<String>, ends_turn: &mut bool| {
         let text = stretch.join("\n\n");
         if !text.trim().is_empty() {
-            last = Some(text);
+            if *ends_turn {
+                finished = Some(text.clone());
+            }
+            newest = Some(text);
         }
         stretch.clear();
+        *ends_turn = false;
     };
     for entry in tail.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok()) {
         if entry["isSidechain"] == true {
             continue;
         }
         match entry["type"].as_str() {
-            Some("user") if prompt_of(&entry).is_some() => close(&mut stretch),
+            Some("user") if prompt_of(&entry).is_some() => close(&mut stretch, &mut ends_turn),
             Some("assistant") => {
                 for block in entry["message"]["content"].as_array().map(Vec::as_slice).unwrap_or_default() {
                     match block["type"].as_str() {
                         Some("text") => stretch.extend(block["text"].as_str().map(str::to_owned)),
-                        Some("tool_use") => close(&mut stretch),
+                        Some("tool_use") => close(&mut stretch, &mut ends_turn),
                         _ => {}
                     }
                 }
+                ends_turn |= entry["message"]["stop_reason"] == "end_turn";
             }
             _ => {}
         }
     }
-    close(&mut stretch);
-    last
+    close(&mut stretch, &mut ends_turn);
+    finished.or(newest)
 }
 
 /// The whole prompt for one digest run.
@@ -215,6 +224,25 @@ mod tests {
         let waiting = [says("The old answer."), line(json!({"type":"user","message":{"content":"next please"}}))].concat();
         assert_eq!(last_answer(&waiting).as_deref(), Some("The old answer."));
         assert_eq!(last_answer(&line(json!({"type":"user","message":{"content":"hi"}}))), None, "nothing said yet");
+    }
+
+    fn ends_turn(text: &str) -> String {
+        line(json!({"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":text}]}}))
+    }
+
+    #[test]
+    fn a_turn_still_running_leaves_the_last_finished_answer() {
+        let tail = [
+            line(json!({"type":"user","message":{"content":"first question"}})),
+            assistant("Looking."),
+            line(json!({"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}})),
+            ends_turn("The finished"),
+            ends_turn("answer."),
+            line(json!({"type":"user","message":{"content":"next"}})),
+            line(json!({"type":"assistant","message":{"stop_reason":"tool_use","content":[{"type":"text","text":"Checking one more thing."}]}})),
+        ]
+        .concat();
+        assert_eq!(last_answer(&tail).as_deref(), Some("The finished\n\nanswer."));
     }
 
     #[test]

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { ago } from "$lib/format";
   import { promptFor, ruleOf } from "$lib/coach/prompts";
   import type { Finding, FindingKind, HabitId } from "$lib/coach/types";
   import { t, type Key } from "$lib/i18n/index.svelte";
@@ -63,6 +64,37 @@
     {/if}
   </div>
   {#if coach.error}<p class="mono" dir="auto">{coach.error}</p>{/if}
+  {#if coach.inProgress.length}
+    <section class="going">
+      <h3 class="pixel">{t("coach.going")}</h3>
+      <p class="sub">{t("coach.going.sub")}</p>
+      {#each coach.inProgress as { finding, started } (finding.id)}
+        {@const live = terms.byId(started.term)}
+        <div class="goingrow tint" style="--c:var(--{COLOR[finding.kind]})">
+          <span class="grow">
+            <b dir="auto">{title(finding)}</b>
+            <span class="mono when"
+              >{t(live ? "coach.going.open" : "coach.going.closed", {
+                ago: ago(new Date(started.at).toISOString(), "en"),
+              })}</span
+            >
+          </span>
+          {#if live}
+            <button class="btn fin sm" onclick={() => coach.openSession(started.term)}
+              >{t("coach.going.show")}</button
+            >
+          {:else}
+            <button class="btn fin sm" disabled={starting !== null} onclick={() => create(finding)}
+              >{t("coach.going.again")}</button
+            >
+          {/if}
+          <button class="btn quiet sm" onclick={() => coach.forget(finding.id)}
+            >{t("coach.going.back")}</button
+          >
+        </div>
+      {/each}
+    </section>
+  {/if}
   {#if !coach.open.length}
     <p class="mono">{t("coach.empty")}</p>
   {:else}
@@ -134,6 +166,31 @@
 </div>
 
 <style>
+  .going {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-block-end: 16px;
+  }
+  .going h3 {
+    margin: 0;
+  }
+  .going .sub,
+  .when {
+    color: var(--fg2);
+    font-size: 12px;
+  }
+  .goingrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 10px;
+    padding: 8px 12px;
+  }
+  .goingrow .grow {
+    display: grid;
+    min-inline-size: 0;
+  }
   .all {
     margin-block-start: 10px;
   }

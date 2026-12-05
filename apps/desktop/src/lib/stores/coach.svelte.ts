@@ -6,9 +6,10 @@ import { nav } from "./nav.svelte";
 import { terms } from "./terms.svelte";
 
 const native = "__TAURI_INTERNALS__" in window;
-/** "Not now" hides a suggestion for a week; accepting one hides it while its session works. */
+/** "Not now" hides a suggestion for a week. */
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 const STORAGE_KEY = "ow.coach.snoozed";
+const STARTED_KEY = "ow.coach.started";
 /** The shared config repo, where a rule or a skill for every project is written. */
 const SHARED_CONFIG_ID = /claude-infra/;
 
@@ -45,6 +46,35 @@ function loadSnoozed(): Record<string, number> {
   }
 }
 
+/** A suggestion handed to a session: which terminal carries it out, and since when. */
+export interface Started {
+  term: string;
+  at: number;
+}
+
+function loadStarted(): Record<string, Started> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(STARTED_KEY) ?? "{}");
+    if (!saved || typeof saved !== "object") return {};
+    return Object.fromEntries(
+      Object.entries(saved).filter(
+        (entry): entry is [string, Started] =>
+          typeof (entry[1] as Partial<Started>).term === "string",
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function save(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Without storage the state lasts until the window closes.
+  }
+}
+
 /** The sessions "Optimize all" starts: which findings each carries out, and with what text. */
 interface Job {
   findings: Finding[];
@@ -59,31 +89,63 @@ class CoachStore {
   error = $state<string | null>(null);
   /** When each hidden suggestion may come back, by finding id. */
   private snoozed = $state<Record<string, number>>(loadSnoozed());
+  /**
+   * Suggestions handed to a session, by finding id. They stay listed as in progress until the
+   * scan stops finding them, so a session closed before the fix landed is not lost.
+   */
+  private started = $state<Record<string, Started>>(loadStarted());
 
   /** Scans again. Cheap: it reads the prompt history and looks for a file per project. */
   async load(): Promise<void> {
     try {
       this.findings = native ? await invoke<Finding[]>("coach_scan") : PREVIEW;
       this.error = null;
+      this.finishLanded();
     } catch (e) {
       this.error = String(e);
     }
   }
 
+  /** A started suggestion the scan no longer reports has landed: its marker is in place. */
+  private finishLanded(): void {
+    const ids = new Set(this.findings.map((f) => f.id));
+    const kept = Object.entries(this.started).filter(([id]) => ids.has(id));
+    if (kept.length === Object.keys(this.started).length) return;
+    this.started = Object.fromEntries(kept);
+    save(STARTED_KEY, this.started);
+  }
+
   /** The suggestions on offer right now. */
   get open(): Finding[] {
     const now = Date.now();
-    return this.findings.filter((f) => (this.snoozed[f.id] ?? 0) < now && !field.isDismissed(f.id));
+    return this.findings.filter(
+      (f) => (this.snoozed[f.id] ?? 0) < now && !this.started[f.id] && !field.isDismissed(f.id),
+    );
+  }
+
+  /** Suggestions a session was started for and that have not landed yet. */
+  get inProgress(): { finding: Finding; started: Started }[] {
+    return this.findings.flatMap((finding) => {
+      const started = this.started[finding.id];
+      return started && !field.isDismissed(finding.id) ? [{ finding, started }] : [];
+    });
   }
 
   /** "Not now": the suggestion comes back in a week if it still applies. */
   snooze(id: string): void {
     this.snoozed = { ...this.snoozed, [id]: Date.now() + SNOOZE_MS };
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.snoozed));
-    } catch {
-      // Without storage the suggestion returns with the next window.
-    }
+    save(STORAGE_KEY, this.snoozed);
+  }
+
+  /** Puts a started suggestion back among the open ones. */
+  forget(id: string): void {
+    this.started = Object.fromEntries(Object.entries(this.started).filter(([key]) => key !== id));
+    save(STARTED_KEY, this.started);
+  }
+
+  /** Brings the session carrying a started suggestion to the screen. */
+  openSession(termId: string): void {
+    this.show(termId);
   }
 
   /** "Never": the suggestion is not offered again, on this Mac, after any restart. */
@@ -146,7 +208,7 @@ class CoachStore {
     return { findings: docs, prompt: claudeMdAllPrompt(folders), also: ids.slice(1) };
   }
 
-  /** Starts one session for findings that share a host, and hides them while it works. */
+  /** Starts one session for findings that share a host, and tracks them as in progress. */
   private async start(
     findings: Finding[],
     prompt: string,
@@ -157,7 +219,12 @@ class CoachStore {
     if (!host) return null;
     const term = await terms.start(host, "claude", { prompt, also });
     if (!term) return null;
-    for (const f of findings) this.snooze(f.id);
+    const at = Date.now();
+    this.started = {
+      ...this.started,
+      ...Object.fromEntries(findings.map((f) => [f.id, { term: term.id, at }])),
+    };
+    save(STARTED_KEY, this.started);
     return term.id;
   }
 

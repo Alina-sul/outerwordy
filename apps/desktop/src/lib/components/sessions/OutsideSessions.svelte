@@ -4,6 +4,7 @@
   import { matchesQuery } from "$lib/search";
   import { bulk } from "$lib/stores/bulk.svelte";
   import { field } from "$lib/stores/field.svelte";
+  import { rail } from "$lib/stores/rail.svelte";
   import { terms } from "$lib/stores/terms.svelte";
   import { OUTSIDE_MAX, OUTSIDE_WINDOW_MS } from "$lib/terminal/constants";
   import type { Agent, Mood } from "$lib/terminal/types";
@@ -12,6 +13,7 @@
   import ChooseMark from "./ChooseMark.svelte";
   import DeleteSession from "./DeleteSession.svelte";
   import GroupHead from "./GroupHead.svelte";
+  import MoreRows from "./MoreRows.svelte";
 
   interface Props {
     /** The rail's search text; while set, older conversations are searched too. */
@@ -46,7 +48,11 @@
     working: "running",
     resting: "resting",
   };
+  /** Rows that want the person come first, then working ones, then the rest. */
+  const RANK: Partial<Record<Mood, number>> = { needs: 0, running: 1 };
+  const rank = (row: Row) => RANK[row.mood] ?? 2;
 
+  const GROUP = "outside";
   const deleted = (id: string | null) => id !== null && field.isDismissed(`session:${id}`);
 
   /** Opens a session this window now holds, or says why it could not. */
@@ -56,12 +62,15 @@
     terms.focus(term.id);
   }
 
-  /** When a running agent's conversation last moved; one not seen in any app counts as now. */
+  /**
+   * When a running agent's conversation last moved; one not seen in any app counts from when
+   * Claude started it, so agents outside every app keep Claude's order instead of tying.
+   */
   function agentRecent(agent: Agent): number {
     const session = field.projects
       .flatMap((app) => app.sessions)
       .find((s) => s.id === agent.sessionId);
-    return session ? Date.parse(session.lastAt) : Date.now();
+    return session ? Date.parse(session.lastAt) : (agent.startedAt ?? 0);
   }
 
   function agentRow(agent: Agent): Row {
@@ -123,16 +132,25 @@
     for (const row of rows.filter((r) => keys.includes(r.key))) await row.remove();
   }
 
-  const rows = $derived<Row[]>(
-    [...live.map(agentRow), ...past.map(({ app, session }) => pastRow(app, session))]
-      .filter((row) =>
-        matchesQuery(query, [row.title, row.app?.project.title, row.app?.project.id]),
-      )
-      .sort((a, b) => b.recent - a.recent)
+  const found = (row: Row) =>
+    matchesQuery(query, [row.title, row.app?.project.title, row.app?.project.id]);
+  const byRecent = (a: Row, b: Row) => b.recent - a.recent;
+
+  // Every agent Claude runs is listed, as in Claude's own agents view; only ended
+  // conversations are capped.
+  const rows = $derived<Row[]>([
+    ...live
+      .map(agentRow)
+      .filter(found)
+      .sort((a, b) => rank(a) - rank(b) || byRecent(a, b)),
+    ...past
+      .map(({ app, session }) => pastRow(app, session))
+      .filter(found)
+      .sort(byRecent)
       .slice(0, OUTSIDE_MAX),
-  );
+  ]);
+  const drawn = $derived(rail.page(GROUP, rows));
   let opening = $state<string | null>(null);
-  const GROUP = "outside";
   const choosing = $derived(bulk.choosing(GROUP));
 
   async function open(row: Row) {
@@ -151,7 +169,7 @@
       keys={rows.map((row) => row.key)}
       ondelete={removeAll}
     />
-    {#each rows as row (row.key)}
+    {#each drawn as row (row.key)}
       <div class="rel">
         <button
           class="orow"
@@ -174,6 +192,7 @@
         {/if}
       </div>
     {/each}
+    <MoreRows group={GROUP} total={rows.length} drawn={drawn.length} />
   </div>
 {/if}
 

@@ -49,7 +49,8 @@ Sessions is home: a rail of sessions grouped by what each needs (creature = the 
 the session's state), the real Claude terminal, a Notes tab, Compact and Fresh start beside the
 memory meter, and three reading buttons under the terminal. The rail opens with the signed-in
 account, the plan's 5-hour and weekly limits and "what uses the most" (open sessions by memory);
-each rail section has Select for deleting several sessions at once; a row in Needs you can go to a collapsed "Not today" under it (no alerts until tomorrow or until it works again, `stores/notToday.svelte.ts`), and a search box filters them all (older ended conversations too while it holds text). « or ⌘\ hides the rail. The top bar holds Sessions, Daily
+each rail section has Select for deleting several sessions at once, folds from its header
+(remembered) and draws 8 rows at a time with "Show N more" (`stores/rail.svelte.ts`); a row in Needs you can go to a collapsed "Not today" under it (no alerts until tomorrow or until it works again, `stores/notToday.svelte.ts`), and a search box filters them all (older ended conversations too while it holds text). « or ⌘\ hides the rail. The top bar holds Sessions, Daily
 moves (Today: pick projects, Claude drafts their moves), Apps (category chips on top filter the lanes, from each project's free-text `category`; Analyze apps and Add idea
 from chat), Optimize Claude (the Coach) and Hatchery, the bell and New session; Review, Discover,
 List and Settings are behind ≡. × on a session deletes it (stops a background agent too); "no
@@ -78,8 +79,8 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
   Notes tab all rely on that shape. Change them together.
 - **Text size is the webview's zoom** (`setZoom` in `lib/api.ts`), never CSS `zoom`: ⌘+ / ⌘− / ⌘0
   and the Settings presets all write `textScale`. The top bar must stay one row at any zoom.
-- **Claude's agents show too.** The rail's "Claude agents" group lists what `claude agents --json`
-  reports (`agents.rs`, read every few seconds) and then recent ended conversations from
+- **Claude's agents show too.** The rail's "Claude agents" group lists everything `claude agents --json`
+  reports, needs-you first, then working (`agents.rs`, read every few seconds; never capped) and then recent ended conversations from
   `~/.claude/projects`. A background agent opens in the pane through `claude attach <id>` (term
   kind `agent`: no notes, no memory buttons, and closing it leaves the agent running); an ended
   conversation is resumed. One sitting in another terminal is shown but cannot be opened twice.
@@ -98,7 +99,12 @@ https://claude.ai/artifact/VVGKNCFUoYfJjGe7z2Esqx.
   for `CLAUDE.md` files and offers a supervisor session when an app has 3+ sessions open. A
   retyped role becomes subagents: general ones go to alina-infra by PR, app ones stay in the app. An accepted habit leaves `<!-- outerwordy:<id> -->` in the global
   rules, which is how the Coach knows not to offer it again. The text a suggestion sends to
-  Claude is in `apps/desktop/src/lib/coach/prompts.ts`.
+  Claude is in `apps/desktop/src/lib/coach/prompts.ts`. An accepted suggestion sits under "In
+  progress" until the scan stops reporting it, so a session closed before the fix landed is not
+  lost (`ow.coach.started` in local storage).
+- **Leftover findings become moves.** The session instruction (`notes.rs`) tells Claude to file
+  each finding it leaves unfixed with `ow move add . "<line>"`; `.` is the app whose folder
+  holds the working folder. A session outside the app (Warp) can be told the same.
 - **No `any`.** Front-end types in `src/lib/types.ts` mirror the Rust structs by hand.
 - Tests live beside the Rust modules (`#[cfg(test)]`). Keep them.
 

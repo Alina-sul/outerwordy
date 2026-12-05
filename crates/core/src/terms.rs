@@ -91,7 +91,7 @@ pub fn argv(term: &Term, ow: &Path, shell: &str, resume: bool, prompt: Option<&s
             argv.extend(["--add-dir".to_owned(), crate::notes::dir(&notes, &term.id).to_string_lossy().into_owned()]);
             argv.extend(dirs.iter().map(|d| d.to_string_lossy().into_owned()));
             argv.extend(["--settings".to_owned(), crate::session_state::hook_settings(ow, &term.id)]);
-            argv.extend(["--append-system-prompt".to_owned(), crate::notes::instruction(&crate::notes::path(&notes, &term.id))]);
+            argv.extend(["--append-system-prompt".to_owned(), crate::notes::instruction(&crate::notes::path(&notes, &term.id), ow)]);
             argv.extend(prompt.filter(|p| !p.trim().is_empty()).map(str::to_owned));
             argv
         }

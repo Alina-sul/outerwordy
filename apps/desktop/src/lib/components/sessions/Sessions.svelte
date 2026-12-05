@@ -4,6 +4,7 @@
   import { field } from "$lib/stores/field.svelte";
   import { nav } from "$lib/stores/nav.svelte";
   import { notToday } from "$lib/stores/notToday.svelte";
+  import { rail } from "$lib/stores/rail.svelte";
   import { matchesQuery } from "$lib/search";
   import { terms } from "$lib/stores/terms.svelte";
   import { advice, lastActive } from "$lib/terminal/describe";
@@ -13,6 +14,7 @@
   import StatePill from "../terminal/StatePill.svelte";
   import TermPane from "../terminal/TermPane.svelte";
   import GroupHead from "./GroupHead.svelte";
+  import MoreRows from "./MoreRows.svelte";
   import NotesPane from "./NotesPane.svelte";
   import OutsideSessions from "./OutsideSessions.svelte";
   import SessionRow from "./SessionRow.svelte";
@@ -111,6 +113,7 @@
       />
       {#each groups as group (group.mood)}
         {@const list = rowsOf(group.mood)}
+        {@const drawn = rail.page(group.mood, list, (term) => term.id === shown.id)}
         {#if list.length}
           <div class="grp tint" style="--c:var(--{group.color})">
             <GroupHead
@@ -119,7 +122,7 @@
               keys={list.map((term) => term.id)}
               ondelete={removeAll}
             />
-            {#each list as term (term.id)}
+            {#each drawn as term (term.id)}
               <SessionRow
                 {term}
                 view={field.find(terms.shownApp(term))}
@@ -133,6 +136,7 @@
                   : undefined}
               />
             {/each}
+            <MoreRows group={group.mood} total={list.length} drawn={drawn.length} />
           </div>
         {/if}
         {#if group.mood === "needs" && asideRows.length}

@@ -75,16 +75,19 @@ pub fn forget(root: &Path, id: &str) {
     let _ = fs::remove_dir_all(dir(root, id));
 }
 
-/// What Claude is told about the notes, appended to its system prompt on every start.
-pub fn instruction(file: &Path) -> String {
+/// What Claude is told about the notes, appended to its system prompt on every start. `ow` is
+/// the CLI it files leftover findings with, so they become the app's action items (moves).
+pub fn instruction(file: &Path, ow: &Path) -> String {
     format!(
         "Outerwordy keeps a notes file for this session at {}. It is this session's memory and it survives /compact and a fresh session.\n\
          - Before your first action, read it. If Goal, Done when or Plan are empty, fill them from the request: a one-line goal, the checks that mean the work is finished, and short steps as `- [ ]` items.\n\
          - After each step, update it: tick finished steps, write every decision the person makes under Decisions with its reason, and list under \"Only a person can test\" what you could not verify yourself (a device, a sound, the installed app).\n\
          - Keep Handover current in at most five lines: where things stand and what comes next.\n\
          - Keep the file under 60 lines and never ask the person to edit it.\n\
+         - A finding or problem you leave unfixed: before you finish, file each as an action item in this app with `'{}' move add . \"<one line>\"`, so it stays visible after this conversation closes.\n\
          - End your final message in short plain sentences: what was done, whether it is installed and running, and what the person should try.",
-        file.display()
+        file.display(),
+        ow.display()
     )
 }
 

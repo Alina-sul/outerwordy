@@ -14,6 +14,8 @@ export interface Agent {
   cwd: string;
   kind: "background" | "interactive";
   state: "working" | "blocked" | "resting";
+  /** When Claude started it, in ms since 1970. */
+  startedAt: number | null;
   /** The app whose folder it works in, when it is one of the apps here. */
   project: string | null;
 }

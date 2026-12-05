@@ -41,6 +41,9 @@ pub struct Agent {
     pub kind: AgentKind,
     #[serde(default = "resting")]
     pub state: AgentState,
+    /// When Claude started it, in milliseconds since 1970; orders the rail like Claude's list.
+    #[serde(default)]
+    pub started_at: Option<i64>,
     /// The project whose folder the agent works in; filled in by the caller, never by Claude.
     #[serde(default)]
     pub project: Option<String>,
@@ -101,6 +104,7 @@ mod tests {
         assert_eq!(agents.len(), 2);
         assert_eq!((agents[0].id.as_deref(), agents[0].kind, agents[0].state), (Some("0fb3"), AgentKind::Background, AgentState::Blocked));
         assert_eq!((agents[1].id.as_deref(), agents[1].kind, agents[1].state), (None, AgentKind::Interactive, AgentState::Resting));
+        assert_eq!((agents[0].started_at, agents[1].started_at), (Some(1), None));
         assert!(parse("not json").is_empty());
     }
 

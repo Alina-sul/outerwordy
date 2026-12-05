@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "$lib/i18n/index.svelte";
   import { bulk } from "$lib/stores/bulk.svelte";
+  import { rail } from "$lib/stores/rail.svelte";
 
   interface Props {
     /** Which rail section this heads; one section chooses rows at a time. */
@@ -14,6 +15,7 @@
   let { group, label, keys, ondelete }: Props = $props();
 
   const choosing = $derived(bulk.choosing(group));
+  const folded = $derived(rail.isFolded(group));
   // A row that left the section (deleted elsewhere, or moved) no longer counts.
   const chosen = $derived(bulk.chosen.filter((key) => keys.includes(key)));
   const allChosen = $derived(keys.length > 0 && chosen.length === keys.length);
@@ -34,8 +36,18 @@
 </script>
 
 <div class="head">
-  <span class="pixel lab"><span class="grow">{label}</span>{keys.length}</span>
-  {#if !choosing}
+  <button
+    class="pixel lab"
+    aria-expanded={!folded}
+    title={t(folded ? "sessions.unfold" : "sessions.fold")}
+    onclick={() => rail.toggle(group)}
+    ><span class="caret" aria-hidden="true">{folded ? "▸" : "▾"}</span><span class="grow"
+      >{label}</span
+    >{keys.length}</button
+  >
+  {#if folded}
+    <!-- Nothing to choose in a folded section. -->
+  {:else if !choosing}
     <button
       class="btn quiet sm"
       title={t("sessions.bulk.select.title")}
@@ -74,8 +86,14 @@
   .lab {
     flex: 1;
     display: flex;
+    gap: 6px;
     margin: 0;
     color: var(--c);
+    text-align: start;
+    cursor: pointer;
+  }
+  .caret {
+    inline-size: 1ch;
   }
   .tools,
   .ask {

@@ -17,9 +17,10 @@ const HELP: &str = "ow — outerwordy from the terminal
   ow list [--stage now|blocked|ideas|shelf] [--json]   projects by stage
   ow show <id>                                         one project, with its creature
   ow paste [FILE] [--dry-run]                          apply an outerwordy/v1 block (stdin if no file)
-  ow moves <id>                                        a project's moves, with their ids
+  ow moves <id>                                        a project's moves, with their ids (`.` = this folder's app)
   ow move add <id> <text> [--size S|M|L] [--own]       add a move (--own: done by a person, not Claude)
   ow move start|done|back|todo|drop <id> <moveId>      change a move's state
+                                                       (<id> `.` = the app whose folder holds this one)
   ow note <id> idea|link|doc <title> [--url URL]       save something in the project's notebook
   ow ask <id> <text> [--moves]                         ask Claude about a project; --moves asks for a change to its moves
   ow ask <id> --assess                                 Claude reads the project's folder and proposes its real status and moves
@@ -147,7 +148,7 @@ fn run() -> Result<()> {
         "list" => list(&args, &store),
         "show" => show(args.pos(1)?, &store),
         "paste" => paste(&args, &store, &config),
-        "moves" => moves_cmd(args.pos(1)?, &store),
+        "moves" => moves_cmd(&project_arg(args.pos(1)?, &store)?, &store),
         "move" => move_cmd(&args, &store, &config),
         "note" => note_cmd(&args, &store, &config),
         "ask" => ask_cmd(&args, &store, &config),
@@ -452,7 +453,8 @@ fn moves_cmd(project: &str, store: &Store) -> Result<()> {
 
 /// `ow move add <project> <text>` or `ow move start|done|back|todo|drop <project> <moveId>`.
 fn move_cmd(args: &Args, store: &Store, config: &Config) -> Result<()> {
-    let (verb, project) = (args.pos(1)?, args.pos(2)?);
+    let verb = args.pos(1)?;
+    let project = &project_arg(args.pos(2)?, store)?;
     let item = match verb {
         "add" => {
             let mut item = serde_json::json!({ "text": args.positional[3..].join(" "), "kind": if args.has("own") { "own" } else { "claude" } });
@@ -479,6 +481,20 @@ fn note_cmd(args: &Args, store: &Store, config: &Config) -> Result<()> {
         item["url"] = url.into();
     }
     apply_text(&envelope(project, "notes", item), store, config, false)
+}
+
+/// A project id as typed, where `.` means the app whose folder holds the working folder, so a
+/// Claude session can file a finding without knowing its app's id.
+fn project_arg(id: &str, store: &Store) -> Result<String> {
+    if id != "." {
+        return Ok(id.to_owned());
+    }
+    let cwd = std::env::current_dir()?;
+    let (projects, _) = store.load_all()?;
+    let folders: Vec<(String, std::path::PathBuf)> =
+        projects.iter().filter_map(|p| Some((p.id.clone(), expand(p.local_path.as_deref()?)))).collect();
+    ow_core::agents::project_for(&cwd.to_string_lossy(), folders.iter().map(|(id, f)| (id.as_str(), f.as_path())))
+        .ok_or_else(|| anyhow!("no app's folder holds {}: give the app id instead of `.`", cwd.display()))
 }
 
 fn edit(id: &str, store: &Store, config: &Config, verb: &str, f: impl FnOnce(&mut Project)) -> Result<()> {

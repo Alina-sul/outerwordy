@@ -75,9 +75,35 @@ pub fn check(repo: &str, current: &str) -> Result<Option<Update>> {
         if stderr.contains("HTTP 404") {
             return Ok(None);
         }
+        // The API allows 5,000 calls an hour shared by every tool on the account; once other
+        // sessions use them up, git still answers, so the button shows anyway.
+        if let Some(found) = latest_tag(repo).filter(|tag| newer(tag, current)) {
+            return Ok(Some(from_tag(repo, &found)));
+        }
         return Err(Error::Other(format!("updates need GitHub access to {repo}: {}", stderr.trim())));
     }
     Ok(parse_release(&String::from_utf8_lossy(&out.stdout), current))
+}
+
+/// The highest `v*` tag on the repo, read through git rather than GitHub's rate-limited API.
+fn latest_tag(repo: &str) -> Option<String> {
+    let out = Command::new("git")
+        .args(["-c", "credential.https://github.com.helper=!gh auth git-credential"])
+        .args(["ls-remote", "--tags", "--refs", &format!("https://github.com/{repo}.git"), "v*"])
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .output()
+        .ok()?;
+    out.status.success().then(|| highest_tag(&String::from_utf8_lossy(&out.stdout)))?
+}
+
+/// The highest version among `ls-remote` lines (`<sha>\trefs/tags/v1.2.3`).
+fn highest_tag(listing: &str) -> Option<String> {
+    listing.lines().filter_map(|l| l.split("refs/tags/").nth(1)).map(str::to_owned).max_by_key(|t| parts(t))
+}
+
+/// An update known only from its tag: the notes wait for the release page.
+fn from_tag(repo: &str, tag: &str) -> Update {
+    Update { version: tag.trim_start_matches('v').to_owned(), tag: tag.to_owned(), notes: String::new(), url: format!("https://github.com/{repo}/releases/tag/{tag}") }
 }
 
 /// The version a bundle says it is, from its `Info.plist`.
@@ -92,7 +118,10 @@ pub fn apply(repo: &str, update: &Update, bundle: &Path, work_dir: &Path) -> Res
     let _ = std::fs::remove_dir_all(work_dir);
     std::fs::create_dir_all(work_dir)?;
     let dir = work_dir.to_string_lossy();
-    run("gh", &["release", "download", &update.tag, "-R", repo, "-p", ASSET, "-D", &dir, "--clobber"])?;
+    run("gh", &["release", "download", &update.tag, "-R", repo, "-p", ASSET, "-D", &dir, "--clobber"]).map_err(|e| match e {
+        Error::Other(m) if m.contains("rate limit") => Error::Other("GitHub's hourly limit is used up by other tools; try again in a few minutes".into()),
+        e => e,
+    })?;
     run("tar", &["-xzf", &work_dir.join(ASSET).to_string_lossy(), "-C", &dir])?;
     let fresh = work_dir.join(BUNDLE_NAME);
     let _ = run("xattr", &["-cr", &fresh.to_string_lossy()]);
@@ -146,6 +175,13 @@ mod tests {
         let exe = Path::new("/Applications/Outerwordy.app/Contents/MacOS/outerwordy");
         assert_eq!(bundle_of(exe), Some(PathBuf::from("/Applications/Outerwordy.app")));
         assert_eq!(bundle_of(Path::new("/repo/target/debug/outerwordy")), None);
+    }
+
+    #[test]
+    fn the_highest_tag_wins_numerically() {
+        let listing = "a\trefs/tags/v0.8.9\nb\trefs/tags/v0.8.24\nc\trefs/tags/v0.8.10\n";
+        assert_eq!(highest_tag(listing).as_deref(), Some("v0.8.24"));
+        assert_eq!(highest_tag(""), None);
     }
 
     #[test]

@@ -144,3 +144,23 @@ card under the terminal, and Alina's merge queue.
 Dor asked for a distinctive sound when a session needs something: the regular "ready" phrase
 played backwards. Permission and question both use it (`sounds/synth.py`, `REVERSED`); each still
 has its own switch in Settings.
+
+## 2026-12-05 — One terminal over Claude's agents; the rail is a view of `claude agents`
+
+Each rail row was its own terminal, so a switch inside Claude (← in the agents view) left the
+rail pointing at the wrong row, and screen-reading patches (v0.8.19, v0.8.20) only chase it.
+Dor's call: the rail is a visual wrapper over Claude's own agents and the way to move between
+them. Plan, as its own task:
+
+1. **Start as agents.** New session = `claude --bg` with the same `--settings` (hooks, status
+   line) and `--append-system-prompt`; Claude keeps them in the job's `respawnFlags`.
+2. **Rail from `claude agents --json --all` only.** Rows keyed by `sessionId`; mood from the
+   agent's state; app from its `cwd` (`agents.rs` already does both). Hooks stay for alerts.
+3. **One pane.** It runs `claude attach <id>`; a row click ends that attach and starts the next
+   (detaching never stops the agent). The status line's `--term` reports which conversation
+   is shown, so ← inside Claude moves the selected row with no screen reading.
+4. **Key everything by conversation**, not terminal: notes, Compact, Fresh start, memory meter,
+   ⌘A, Summarize, Not today, unseen turns (`stores/terms.svelte.ts` becomes an agents store).
+5. **Then** the session sidebar on top (design: https://claude.ai/artifact/QH1gCoUv4dveJDUFT5mM5U).
+
+Sessions already open in their own terminals show as agents running elsewhere until restarted.

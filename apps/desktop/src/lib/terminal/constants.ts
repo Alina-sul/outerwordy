@@ -41,12 +41,6 @@ export const TERMINAL_FONT_SIZE = 12.5;
 export const TERMINAL_BACKGROUND = "#04061a";
 export const TERMINAL_FOREGROUND = "#dfe4ff";
 export const TERMINAL_SCROLLBACK = 5000;
-/**
- * Ended conversations are offered while this recent, at most this many. Agents Claude runs now
- * are all listed, like Claude's own agents view.
- */
-export const OUTSIDE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
-export const OUTSIDE_MAX = 8;
 /** How many rows a rail section draws at first, and how many more each "Show more" adds. */
 export const RAIL_PAGE = 8;
 /** How often Claude's agents list is read again. */

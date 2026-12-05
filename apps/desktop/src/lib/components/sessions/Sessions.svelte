@@ -16,7 +16,9 @@
   import GroupHead from "./GroupHead.svelte";
   import MoreRows from "./MoreRows.svelte";
   import NotesPane from "./NotesPane.svelte";
-  import OutsideSessions from "./OutsideSessions.svelte";
+  import OutsideGroup from "./OutsideGroup.svelte";
+  import OutsideRowItem from "./OutsideRowItem.svelte";
+  import { outsideRows, removeOutside, type OutsideRow } from "./outsideRows";
   import SessionRow from "./SessionRow.svelte";
   import UsagePanel from "./UsagePanel.svelte";
 
@@ -80,12 +82,27 @@
     tab = "claude";
   }
 
-  /** Deletes the chosen sessions one by one: each delete rewrites the same config. */
-  async function removeAll(ids: string[]) {
-    for (const id of ids) {
+  /** Claude's agents not open here, by section, and everything that ended. */
+  const outside = $derived(outsideRows(query));
+  const outsideOf = (mood: Mood): OutsideRow[] => outside.byMood[mood] ?? [];
+
+  /** A section's rows: sessions open here first, then Claude's agents in the same state. */
+  type Item =
+    { key: string; term: Term; row?: never } | { key: string; row: OutsideRow; term?: never };
+  function itemsOf(mood: Mood): Item[] {
+    return [
+      ...rowsOf(mood).map((term) => ({ key: term.id, term })),
+      ...outsideOf(mood).map((row) => ({ key: row.key, row })),
+    ];
+  }
+
+  /** Deletes the chosen rows: open sessions one by one (each rewrites the config), then agents. */
+  async function removeAll(mood: Mood, keys: string[]) {
+    for (const id of keys) {
       const term = terms.byId(id);
       if (term) await terms.remove(id, term.kind === "agent" ? id : null);
     }
+    await removeOutside(outsideOf(mood).filter((row) => keys.includes(row.key)));
   }
 </script>
 
@@ -96,7 +113,17 @@
     <button class="btn big" onclick={() => (nav.overlay = "new")}
       >{t("new.button")} <kbd>⌘N</kbd></button
     >
-    <div class="outside"><OutsideSessions /></div>
+    <div class="outside">
+      {#each groups as group (group.mood)}
+        <OutsideGroup
+          group={group.mood}
+          label={t(group.label)}
+          color={group.color}
+          rows={outsideOf(group.mood)}
+        />
+      {/each}
+      <OutsideGroup group="done" label={t("sessions.done")} color="fg3" rows={outside.done} />
+    </div>
   </div>
 {:else}
   <div class="sx" class:bare={nav.railHidden}>
@@ -112,29 +139,33 @@
         onkeydown={(e) => e.key === "Escape" && (query = "")}
       />
       {#each groups as group (group.mood)}
-        {@const list = rowsOf(group.mood)}
-        {@const drawn = rail.page(group.mood, list, (term) => term.id === shown.id)}
+        {@const list = itemsOf(group.mood)}
+        {@const drawn = rail.page(group.mood, list, (item) => item.key === shown.id)}
         {#if list.length}
           <div class="grp tint" style="--c:var(--{group.color})">
             <GroupHead
               group={group.mood}
               label={t(group.label)}
-              keys={list.map((term) => term.id)}
-              ondelete={removeAll}
+              keys={list.map((item) => item.key)}
+              ondelete={(keys) => removeAll(group.mood, keys)}
             />
-            {#each drawn as term (term.id)}
-              <SessionRow
-                {term}
-                view={field.find(terms.shownApp(term))}
-                mood={group.mood}
-                on={term.id === shown.id}
-                choosing={bulk.choosing(group.mood)}
-                chosen={bulk.has(term.id)}
-                onpick={() => pick(group.mood, term.id)}
-                move={group.mood === "needs"
-                  ? { label: "sessions.notToday.put", run: () => notToday.put(term.id) }
-                  : undefined}
-              />
+            {#each drawn as { key, term, row } (key)}
+              {#if row}
+                <OutsideRowItem {row} group={group.mood} />
+              {:else if term}
+                <SessionRow
+                  {term}
+                  view={field.find(terms.shownApp(term))}
+                  mood={group.mood}
+                  on={term.id === shown.id}
+                  choosing={bulk.choosing(group.mood)}
+                  chosen={bulk.has(term.id)}
+                  onpick={() => pick(group.mood, term.id)}
+                  move={group.mood === "needs"
+                    ? { label: "sessions.notToday.put", run: () => notToday.put(term.id) }
+                    : undefined}
+                />
+              {/if}
             {/each}
             <MoreRows group={group.mood} total={list.length} drawn={drawn.length} />
           </div>
@@ -159,7 +190,7 @@
           </details>
         {/if}
       {/each}
-      <OutsideSessions {query} />
+      <OutsideGroup group="done" label={t("sessions.done")} color="fg3" rows={outside.done} />
       <button class="btn ghost new" onclick={() => (nav.overlay = "new")}
         >+ {t("new.button")} <kbd>⌘N</kbd></button
       >
@@ -364,6 +395,9 @@
   }
   .outside {
     inline-size: min(100%, 420px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
   .empty p {
     color: var(--fg2);

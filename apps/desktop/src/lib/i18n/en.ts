@@ -447,7 +447,6 @@ export const en = {
   // sessions screen, bell, notes, coach (0.6)
   "sessions.ready": "Ready to try",
   "sessions.resting": "Resting",
-  "sessions.outside": "Claude agents",
   "sessions.outside.needs": "needs you · open it here",
   "sessions.outside.working": "working · open it here",
   "sessions.outside.resting": "resting · open it here",

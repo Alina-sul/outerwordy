@@ -61,13 +61,18 @@ fn resting() -> AgentState {
 
 /// Reads Claude's list. An entry this build cannot read is skipped, so a new field or kind in a
 /// later Claude never empties the whole list. A finished agent whose process is still alive
-/// waits for the person like any resting session; only an exited one counts as ended.
+/// waits for the person like any resting session; only an exited one counts as ended. A busy
+/// session in someone's terminal counts as working.
 pub fn parse(json: &str) -> Vec<Agent> {
     let entries: Vec<serde_json::Value> = serde_json::from_str(json).unwrap_or_default();
     let mut found: Vec<Agent> = entries.into_iter().filter_map(|entry| serde_json::from_value(entry).ok()).collect();
     for agent in &mut found {
         if agent.state == AgentState::Ended && agent.status.is_some() {
             agent.state = AgentState::Resting;
+        }
+        // Claude gives a session in someone's terminal no state, only whether it is busy.
+        if agent.kind == AgentKind::Interactive && agent.status.as_deref() == Some("busy") {
+            agent.state = AgentState::Working;
         }
     }
     found
@@ -131,12 +136,14 @@ mod tests {
             {"id":"0fb3","cwd":"/u/a","kind":"background","sessionId":"0fb3-x","name":"install","state":"blocked","startedAt":1},
             {"pid":7,"cwd":"/u/b","kind":"interactive","sessionId":"s2","state":"done","status":"idle"},
             {"cwd":"/u/c","kind":"hologram"},
+            {"pid":8,"cwd":"/u/e","kind":"interactive","status":"busy"},
             {"id":"9a","cwd":"/u/d","kind":"background","state":"done"},
             {"id":"9b","cwd":"/u/d","kind":"background","state":"failed"}
         ]"#;
         let agents = parse(json);
-        assert_eq!(agents.len(), 4);
-        assert_eq!((agents[2].state, agents[3].state), (AgentState::Ended, AgentState::Ended), "exited ones are ended");
+        assert_eq!(agents.len(), 5);
+        assert_eq!(agents[2].state, AgentState::Working, "a busy one in another terminal works");
+        assert_eq!((agents[3].state, agents[4].state), (AgentState::Ended, AgentState::Ended), "exited ones are ended");
         assert_eq!((agents[0].id.as_deref(), agents[0].kind, agents[0].state), (Some("0fb3"), AgentKind::Background, AgentState::Blocked));
         assert_eq!((agents[1].id.as_deref(), agents[1].kind, agents[1].state), (None, AgentKind::Interactive, AgentState::Resting));
         assert_eq!((agents[0].started_at, agents[1].started_at), (Some(1), None));

@@ -14,7 +14,7 @@ use crate::{Error, Result};
 /// The release asset every installed copy downloads.
 pub const ASSET: &str = "Outerwordy-macos-arm64.tar.gz";
 /// Where releases are published unless the config says otherwise.
-pub const DEFAULT_REPO: &str = "Alina-sul/outerwordy";
+pub const DEFAULT_REPO: &str = "avocadev-labs/outerwordy";
 const BUNDLE_NAME: &str = "Outerwordy.app";
 const NOTES_MAX: usize = 600;
 

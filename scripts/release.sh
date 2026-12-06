@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 
 V="${1:?usage: scripts/release.sh <version> [notes]}"
 NOTES="${2:-See the commits since the previous release.}"
-REPO="Alina-sul/outerwordy"
+REPO="avocadev-labs/outerwordy"
 ASSET="Outerwordy-macos-arm64.tar.gz"
 
 [ -z "$(git status --porcelain)" ] || { echo "Commit your changes first."; exit 1; }

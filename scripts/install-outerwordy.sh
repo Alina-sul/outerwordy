@@ -5,7 +5,7 @@
 # Run it from Terminal:   bash ~/Downloads/install-outerwordy.sh
 set -euo pipefail
 
-REPO="Alina-sul/outerwordy"
+REPO="avocadev-labs/outerwordy"
 DATA_REPO="Alina-sul/outerwordy-data"
 ASSET="Outerwordy-macos-arm64.tar.gz"
 DATA_DIR="$HOME/outerwordy-data"
